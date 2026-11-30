@@ -135,11 +135,17 @@ export class OipfAVControlMapper {
         const handleDataChanged = (event) => { // MutationRecord
             if (event.attributeName === "data") {
                 if (this.avControlObject.data.search("http://google.com/400") < 0) { // prevent infinite data change loop
-                    this.videoElement.src = this.avControlObject.data;
+                    const newDataUrl = this.avControlObject.data;
                     // let video playback fail. Modern browsers don't support any handling of media events and methods on <object type="" data=""> tags
                     // setting data to unknown url will cause a GET 40x.. found no better soluttion yet to disable playback
                     this.avControlObject.data = "http://google.com/400";
-                    this.videoElement.load();
+                    if (this.isDashVideo) {
+                        // the browser can't play a DASH manifest natively, it has to go through dash.js
+                        this.dashPlayer.attachSource(newDataUrl);
+                    } else {
+                        this.videoElement.src = newDataUrl;
+                        this.videoElement.load();
+                    }
                 }
             }
         };

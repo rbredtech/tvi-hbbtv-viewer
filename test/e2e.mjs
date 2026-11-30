@@ -36,7 +36,7 @@ const appXhtml = `<?xml version="1.0" encoding="UTF-8"?>
 
 const requests = [];
 const server = http.createServer((req, res) => {
-    requests.push({ url: req.url, ua: req.headers['user-agent'] });
+    requests.push({ url: req.url, ua: req.headers['user-agent'], dest: req.headers['sec-fetch-dest'] });
     if (req.url.startsWith('/app.xhtml') || req.url.startsWith('/app2.xhtml')) {
         res.writeHead(200, { 'Content-Type': 'application/vnd.hbbtv.xhtml+xml; charset=utf-8' });
         res.end(appXhtml);
@@ -197,6 +197,29 @@ try {
         check('iframe rendered as xhtml (content-type rewritten)', state?.contentType === 'application/xhtml+xml', state?.contentType);
         check('hbbtv polyfill active in iframe', state?.oipfObjectFactory === 'object' && state?.ns === 'object' && state?.appMgrOwnerApp === 'function', state);
         check('video/broadcast object polyfilled', state?.videoBroadcast === 'function', state?.videoBroadcast);
+
+        // a DASH manifest must be loaded by dash.js (fetch, dest "empty"), never by the video element itself (dest "video"),
+        // also when the app changes the data url of an existing DASH object
+        const before = requests.length;
+        await evalIn(frame, `(async () => {
+            const dashObject = document.createElement('object');
+            dashObject.type = 'application/dash+xml';
+            dashObject.data = '${base}/first.mpd';
+            document.body.appendChild(dashObject);
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            dashObject.data = '${base}/second.mpd';
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+        })()`);
+        const manifestRequests = requests.slice(before).filter((r) => r.url.endsWith('.mpd'));
+        check('DASH manifest loaded by dash.js, also after data url change',
+            ['/first.mpd', '/second.mpd'].every((url) => manifestRequests.some((r) => r.url === url && r.dest === 'empty'))
+            && !manifestRequests.some((r) => r.dest === 'video'), manifestRequests);
+        // dash.js retries the missing manifests, wait until it gave up so the retries don't leak into the user agent check
+        for (let quietFor = 0, count = requests.length; quietFor < 1500 && count < before + 50;) {
+            await sleep(250);
+            quietFor = requests.length === count ? quietFor + 250 : 0;
+            count = requests.length;
+        }
     }
 
     // user agent override, sent from the plugin page like the bottom UI "save" button does
