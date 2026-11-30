@@ -9,7 +9,6 @@ body {
   top: 728px;
   left: 2px;
   width: 1456px;
-  min-height: 170px;
   z-index: 300;
   padding-left: 5px;
   padding-top: 5px;
@@ -26,15 +25,26 @@ body {
     display: grid;
     grid-row-gap: 2px;
   }
+  // stream events on the left, user agent and broadcast video on the right
+  .columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 20px;
+    align-items: start;
+  }
   .flex-container {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     .label-box {
-      flex-basis: 10%;
+      flex: 0 0 145px;
     }
     .input-box {
-      flex-basis: 90%;
+      flex: 0 1 auto;
+      min-width: 0;
+    }
+    // save button right next to its input
+    > .button {
+      margin-left: 5px;
     }
   }
 }
