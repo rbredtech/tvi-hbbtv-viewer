@@ -37,7 +37,7 @@ const appXhtml = `<?xml version="1.0" encoding="UTF-8"?>
 const requests = [];
 const server = http.createServer((req, res) => {
     requests.push({ url: req.url, ua: req.headers['user-agent'] });
-    if (req.url.startsWith('/app.xhtml')) {
+    if (req.url.startsWith('/app.xhtml') || req.url.startsWith('/app2.xhtml')) {
         res.writeHead(200, { 'Content-Type': 'application/vnd.hbbtv.xhtml+xml; charset=utf-8' });
         res.end(appXhtml);
     } else if (req.url.startsWith('/app.js')) {
@@ -289,6 +289,45 @@ try {
         page.close();
         const restored = (await targets()).find((t) => t.id === plainTarget);
         check('popup force plugin off: original url restored', restored?.url === `${base}/plain.html`, restored?.url);
+    }
+
+    // navigation inside the app iframe: the address bar follows it, a reload or user agent change stays on the current page
+    {
+        const page2Url = `${base}/app2.xhtml?page=2`;
+        const findPage2Frame = (targetList) => targetList.find((t) => t.type === 'iframe' && t.url.startsWith(page2Url));
+        const pluginPageState = async () => {
+            const pluginTab = (await targets()).find(isPluginPage);
+            return { url: pluginTab?.url, title: pluginTab && await evalIn(pluginTab, 'document.title') };
+        };
+
+        await evalIn(findAppFrame(await targets()), `setTimeout(() => { location.href = ${JSON.stringify(page2Url)}; }, 0)`);
+        await sleep(2000);
+        const afterNavigation = await pluginPageState();
+        check('address bar follows navigation inside the app iframe',
+            afterNavigation.url?.endsWith(`/plugin.html?${page2Url}`) && afterNavigation.title === page2Url, afterNavigation);
+
+        const routeUrl = `${page2Url}#route`;
+        await evalIn(findPage2Frame(await targets()), `location.hash = 'route'`);
+        await sleep(500);
+        const afterHashChange = await pluginPageState();
+        check('address bar follows hash changes inside the app iframe',
+            afterHashChange.url?.endsWith(`/plugin.html?${routeUrl}`) && afterHashChange.title === routeUrl, afterHashChange);
+
+        const page = connect((await targets()).find(isPluginPage).webSocketDebuggerUrl);
+        await page.send('Page.reload');
+        await sleep(3000);
+        page.close();
+        const reloadedFrame = findPage2Frame(await targets());
+        const oipf = reloadedFrame && await evalIn(reloadedFrame, 'typeof window.oipfObjectFactory');
+        check('reload returns to the page shown in the app iframe', reloadedFrame?.url === routeUrl && oipf === 'object', { frame: reloadedFrame?.url, oipf });
+
+        const uaPage = connect((await targets()).find(isPluginPage).webSocketDebuggerUrl);
+        // the tab reloads, so the response to this message never arrives
+        uaPage.eval(`chrome.runtime.sendMessage({ type: 'userAgent', data: { userAgent: ${JSON.stringify(testUa)} } })`);
+        await sleep(3000);
+        uaPage.close();
+        const frameAfterUa = findPage2Frame(await targets());
+        check('user agent change reloads the page shown in the app iframe', frameAfterUa?.url === routeUrl, frameAfterUa?.url);
     }
 
     // closing a tab cleans up its state and user agent rule

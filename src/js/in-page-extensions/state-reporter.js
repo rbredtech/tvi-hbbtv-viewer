@@ -26,6 +26,7 @@ export class StateReporterService {
 
     initialize() {
         this.startReportInterval();
+        window.addEventListener("hashchange", () => this.reportLocation());
     }
 
     startReportInterval() {

@@ -229,10 +229,10 @@ async function handleMessage(msg, sender) {
         return {};
     }
     if (msg.type === "userAgent") {
-        // storing userAgent and reload
+        // storing userAgent and reload the app page currently shown, which the plugin page keeps in its url
         await setTabState('userAgent', sender.tab.id, msg.data.userAgent);
         await applyUserAgentRule(sender.tab.id, msg.data.userAgent);
-        await navigateToPluginPage(sender.tab.id, await getTabState('knownUrl', sender.tab.id));
+        await navigateToPluginPage(sender.tab.id, getAppUrlFromTabUrl(sender.tab.url));
         return {};
     }
     if (msg.type === "channelChange") {

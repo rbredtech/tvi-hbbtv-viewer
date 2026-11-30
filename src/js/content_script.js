@@ -39,6 +39,10 @@ function sendMessage(messageObj, responseCallback) {
     });
 }
 
+function isHttpUrl(url) {
+    return typeof url === "string" && /^https?:\/\//i.test(url);
+}
+
 /**
  * The app url is everything after the first "?" of the plugin page url.
  * It is not encoded, so it stays readable in the address bar.
@@ -50,7 +54,24 @@ function getAppUrlFromLocation() {
         return undefined;
     }
     const appUrl = href.slice(separatorIndex + 1);
-    return /^https?:\/\//i.test(appUrl) ? appUrl : undefined;
+    return isHttpUrl(appUrl) ? appUrl : undefined;
+}
+
+/**
+ * Keep address bar and title on the page the app iframe currently shows, so a reload or bookmark returns there.
+ */
+function followIframeLocation(iframe) {
+    window.addEventListener("message", (event) => {
+        if (event.source !== iframe.contentWindow || event.data?.topic !== "iframeLocation") {
+            return;
+        }
+        const href = event.data.data?.href;
+        if (!isHttpUrl(href)) {
+            return;
+        }
+        history.replaceState(null, "", `${window.location.origin}${window.location.pathname}?${href}`);
+        document.title = href;
+    });
 }
 
 function initialize() {
@@ -69,6 +90,7 @@ function initialize() {
         iframe.id = "iframe-plugin"
         iframe.src = appUrl;
         iframe.allow = "autoplay";
+        followIframeLocation(iframe);
 
         document.body.addEventListener("click", (e) => {
             iframe.classList.remove("focused");
