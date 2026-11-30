@@ -1,6 +1,6 @@
 
 // needs to be loaded with webpack html-loader 
-import * as remoteTemplate from "./remote-control-template.html";
+import remoteTemplate from "./remote-control-template.html";
 
 import { PC_KEYCODES } from "../shared/pc-keycodes.js";
 /**

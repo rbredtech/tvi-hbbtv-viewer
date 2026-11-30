@@ -1,37 +1,54 @@
 {
-  "name": "HybridTV Dev Environment",
+  "manifest_version": 3,
+  "name": "TVI HbbTV Viewer",
+  "minimum_chrome_version": "128",
   "options_page": "options.html",
   "background": {
-    "persistent": true,
-    "scripts": [
-      "background.bundle.js"
-    ]
+    "service_worker": "background.bundle.js"
   },
   "icons": {
-    "16": "TV_active_16.png",
-    "48": "TV_active_48.png",
-    "128": "TV_active_128.png"
+    "16": "icon-active-16.png",
+    "32": "icon-active-32.png",
+    "48": "icon-active-48.png",
+    "128": "icon-active-128.png"
   },
-  "browser_action": {
-    "default_icon": "TV_inactive_128.png",
+  "action": {
+    "default_icon": {
+      "16": "icon-inactive-16.png",
+      "32": "icon-inactive-32.png"
+    },
     "default_popup": "popup.html"
   },
   "web_accessible_resources": [
-    "hbbtv_polyfill.js",
-    "hbb-extension-content-ui.css",
-    "remote-control.css",
-    "in-page-extensions.js",
-    "plugin-extensions.js",
-    "TiresiasPCfont.ttf"
+    {
+      "resources": [
+        "hbbtv_polyfill.js",
+        "in-page-extensions.js",
+        "plugin-extensions.js",
+        "TiresiasPCfont.ttf"
+      ],
+      "matches": ["<all_urls>"]
+    }
   ],
   "permissions": [
     "tabs",
     "activeTab",
     "webNavigation",
     "webRequest",
-    "webRequestBlocking",
+    "scripting",
+    "storage",
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
     "<all_urls>"
   ],
-  "manifest_version": 2,
-  "content_security_policy": "script-src 'self' 'unsafe-eval'; object-src 'self'"
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "hbbtv_content_type",
+        "enabled": true,
+        "path": "rules/hbbtv-content-type.json"
+      }
+    ]
+  }
 }

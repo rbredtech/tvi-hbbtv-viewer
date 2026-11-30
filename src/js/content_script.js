@@ -39,16 +39,35 @@ function sendMessage(messageObj, responseCallback) {
     });
 }
 
+/**
+ * The app url is everything after the first "?" of the plugin page url.
+ * It is not encoded, so it stays readable in the address bar.
+ */
+function getAppUrlFromLocation() {
+    const href = window.location.href;
+    const separatorIndex = href.indexOf("?");
+    if (separatorIndex < 0) {
+        return undefined;
+    }
+    const appUrl = href.slice(separatorIndex + 1);
+    return /^https?:\/\//i.test(appUrl) ? appUrl : undefined;
+}
+
 function initialize() {
+    const appUrl = getAppUrlFromLocation();
+    if (!appUrl) {
+        console.error("plugin page opened without an http(s) app url", window.location.href);
+        return;
+    }
+    document.title = appUrl;
     new Promise((res, rej) => {
-        sendMessage({ type: "getLocation" }, (response) => {
-            res(response);
-        })
-    }).then((url) => {
+        // register the app url for this tab before loading it, so the background injects the polyfill into the iframe
+        sendMessage({ type: "setLocation", url: appUrl }, res);
+    }).then(() => {
         const overlay = document.getElementById("div-iframe-overlay");
         var iframe = document.createElement('iframe');
         iframe.id = "iframe-plugin"
-        iframe.src = url;
+        iframe.src = appUrl;
         iframe.allow = "autoplay";
 
         document.body.addEventListener("click", (e) => {

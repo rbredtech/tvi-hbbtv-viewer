@@ -1,13 +1,21 @@
-const CleanWebpackPlugin = require("clean-webpack-plugin").CleanWebpackPlugin;
 const CopyWebpackPlugin = require("copy-webpack-plugin");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 const path = require("path");
+const packageJson = require("./package.json");
 
-var fileExtensions = ["jpg", "jpeg", "png", "gif", "eot", "otf", "svg", "ttf", "woff", "woff2"];
+// bundles that are injected into web pages or referenced by fixed name from the manifest
+const fixedBundleNames = {
+  hbbtv_polyfill: "hbbtv_polyfill.js",
+  content_script: "content_script.js",
+  content_script_iframe: "content_script_iframe.js",
+  in_page_extensions: "in-page-extensions.js",
+  plugin_extensions: "plugin-extensions.js",
+};
 
-
-var options = {
+module.exports = {
   mode: process.env.NODE_ENV || "development",
+  // MV3 extension pages forbid eval, which webpack's default development devtool relies on
+  devtool: "cheap-source-map",
   entry: {
     hbbtv_polyfill: path.join(__dirname, "src", "js", "hbbtv-polyfill", "index.js"),
     popup: path.join(__dirname, "src", "js", "popup.js"),
@@ -20,75 +28,64 @@ var options = {
   },
   output: {
     path: path.join(__dirname, "build"),
-    filename: (chunkData) => {
-      if (chunkData.chunk.name === 'hbbtv_polyfill') { return 'hbbtv_polyfill.js'; }
-      if (chunkData.chunk.name === 'content_script') { return 'content_script.js'; }
-      if (chunkData.chunk.name === 'content_script_iframe') { return 'content_script_iframe.js'; }
-      if (chunkData.chunk.name === 'in_page_extensions') { return 'in-page-extensions.js'; }
-      if (chunkData.chunk.name === 'plugin_extensions') { return 'plugin-extensions.js'; }
-      else { return "[name].bundle.js"; }
-    }
+    clean: true,
+    filename: (pathData) => fixedBundleNames[pathData.chunk.name] || "[name].bundle.js",
   },
   module: {
     rules: [
       {
         test: /\.css$/,
-        loader: "style-loader!css-loader",
-        exclude: /node_modules/
+        use: ["style-loader", "css-loader"],
+        exclude: /node_modules/,
       },
       {
-        test: new RegExp('\.(' + fileExtensions.join('|') + ')$'),
-        loader: "file-loader?name=[name].[ext]",
-        exclude: /node_modules/
+        test: /\.(jpg|jpeg|png|gif|eot|otf|svg|ttf|woff|woff2)$/,
+        type: "asset/resource",
+        generator: { filename: "[name][ext]" },
+        exclude: /node_modules/,
       },
       {
         test: /\.html$/,
         loader: "html-loader",
-        exclude: /node_modules/
+        exclude: /node_modules/,
       },
       {
         test: /\.scss$/,
-        use: [
-          'style-loader', // creates style nodes from JS strings
-          'css-loader', // translates CSS into CommonJS
-          'sass-loader', // compiles Sass to CSS, using Node Sass by default
-        ],
+        use: ["style-loader", "css-loader", "sass-loader"],
       },
-    ]
+    ],
   },
   plugins: [
-    // clean the build folder
-    new CleanWebpackPlugin(),
-    new CopyWebpackPlugin([
-      { from: "src/img" },
-      { from: "src/css" },
-      {
-        from: "src/manifest.json",
-        transform: function (content, path) {
-          // generates the manifest file using the package.json informations
-          return Buffer.from(JSON.stringify({
-            description: process.env.npm_package_description,
-            version: process.env.npm_package_version,
-            ...JSON.parse(content.toString())
-          }));
-        }
-      }]),
+    new CopyWebpackPlugin({
+      patterns: [
+        { from: "src/img" },
+        { from: "src/css", globOptions: { ignore: ["**/*.scss"] } },
+        { from: "src/rules", to: "rules" },
+        {
+          from: "src/manifest.json",
+          // npm >= 7 no longer exposes npm_package_description, so read package.json directly
+          transform: (content) => Buffer.from(JSON.stringify({
+            description: packageJson.description,
+            version: packageJson.version,
+            ...JSON.parse(content.toString()),
+          }, null, 2)),
+        },
+      ],
+    }),
     new HtmlWebpackPlugin({
       template: path.join(__dirname, "src", "popup.html"),
       filename: "popup.html",
-      chunks: ["popup"]
+      chunks: ["popup"],
     }),
     new HtmlWebpackPlugin({
       template: path.join(__dirname, "src", "plugin.html"),
       filename: "plugin.html",
-      chunks: ["content_script"]
+      chunks: ["content_script"],
     }),
     new HtmlWebpackPlugin({
       template: path.join(__dirname, "src", "options.html"),
       filename: "options.html",
-      chunks: ["options"]
+      chunks: ["options"],
     }),
-  ]
+  ],
 };
-
-module.exports = options;

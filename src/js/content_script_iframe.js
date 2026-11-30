@@ -19,32 +19,8 @@ function loadJsCssFile(filename, filetype) {
     }
 }
 
-/**
-* Send message down the message bus. 
-* @param {*} messageObj 
-* @param {*} responseCallback 
-*/
-function sendMessage(messageObj, responseCallback) {
-    chrome.runtime.sendMessage(messageObj, (response) => {
-        responseCallback(response);
-    });
-}
-
-function setupAndLoad(response) {
-    // inject channel config and user agent from plugin settings into iframe
-    // use helper namespace
-    var setupPolyfillJs = `Object.defineProperty(navigator, 'userAgent', {
-        value: '${response.userAgent || navigator.userAgent}'
-    });
-    window.HBBTV_POLYFILL_NS = window.HBBTV_POLYFILL_NS || {};
-    window.HBBTV_POLYFILL_NS.currentChannel = ${JSON.stringify(response.currentChannel)};
-    console.log('${JSON.stringify(response)}');
-    `;
-    var newScript = document.createElement("script");
-    var inlineScript = document.createTextNode(setupPolyfillJs);
-    newScript.appendChild(inlineScript);
-    document.getElementsByTagName("head")[0].appendChild(newScript);
-
+// channel config and user agent have already been set up in the page by the background script
+function loadPolyfill() {
     // inject hbbtv polyfill
     var s = document.createElement('script');
     s.src = chrome.runtime.getURL('hbbtv_polyfill.js');
@@ -76,4 +52,4 @@ function setupAndLoad(response) {
         });
     }
 }
-sendMessage({ type: "getPolyfillBaseConfig" }, setupAndLoad)
+loadPolyfill();

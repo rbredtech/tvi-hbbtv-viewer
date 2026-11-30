@@ -1,12 +1,12 @@
-import * as channelListTemplate from "./channel-list-template.html";
-import * as channels from "../../data/channels.json";
+import channelListTemplate from "./channel-list-template.html";
+import channels from "../../data/channels.json";
 
 export class ChannelList {
   constructor(node, messageHandler) {
     node.insertAdjacentHTML("beforeend", channelListTemplate); // insert template into page
     this.messageHandler = messageHandler;
     this.elem = document.getElementById("channel-list-menu");
-    this.channels = channels.default;
+    this.channels = channels;
 
     this.messageHandler.subscribe(
       "iframeLocation",

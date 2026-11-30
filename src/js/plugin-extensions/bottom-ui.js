@@ -1,5 +1,5 @@
 // This one needs to be loaded via webpack html-loader
-import * as bottomUIHtmlTemplate from "./bottom-ui-template.html"
+import bottomUIHtmlTemplate from "./bottom-ui-template.html";
 
 export class BottomUi {
 

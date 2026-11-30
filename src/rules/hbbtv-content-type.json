@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        { "header": "content-type", "operation": "set", "value": "application/xhtml+xml" }
+      ]
+    },
+    "condition": {
+      "resourceTypes": ["main_frame", "sub_frame"],
+      "responseHeaders": [
+        {
+          "header": "content-type",
+          "values": [
+            "application/vnd.hbbtv.xhtml+xml*",
+            "application/ce-html+xml*",
+            "application/vnd.ohtv*",
+            "text/x-arib-bml*"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        { "header": "content-type", "operation": "set", "value": "application/xhtml+xml" }
+      ]
+    },
+    "condition": {
+      "resourceTypes": ["main_frame", "sub_frame"],
+      "responseHeaders": [
+        { "header": "atsc-http-attributes" }
+      ]
+    }
+  }
+]

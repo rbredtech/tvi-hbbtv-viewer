@@ -8,187 +8,272 @@ var knownMimeTypes = {
     //'aitx': 'application/vnd.dvb.ait'
 };
 
-// known hbbtv tabs
-const knownTabs = [];
-// popups are loaded anew everytime the popup icon is clicked
-// store the popups state for each tab
-const popupStates = [];
-// at tabId the user agent to be used is stored
-const userAgents = [];
-// at tabId the channel to be used is stored
-const channels = [];
+const PLUGIN_PAGE_URL = chrome.runtime.getURL('plugin.html');
 
-// store tabs that are hbbtv tabs to knownTabsArray with url
-var storeTabAndUrl = (tabId, url) => {
-    knownTabs[tabId] = url;
+const defaultChannel = {
+    "channelType": 0,
+    "ccid": "ccid://1.0",
+    "nid": 12289,
+    "dsd": "",
+    "onid": 8468,
+    "tsid": 259,
+    "sid": 769,
+    "name": "Das Erste HD",
+    "longName": "Das Erste HD",
+    "description": "OIPF (SD&S) - TCServiceData doesn’t support yet!",
+    "authorised": true,
+    "genre": null,
+    "hidden": false,
+    "idType": 12,
+    "channelMaxBitRate": 0,
+    "manualBlock": false,
+    "majorChannel": 1,
+    "ipBroadcastID": "rtp://1.2.3.4/",
+    "locked": false
 };
-var deleteTabFromHbbTvPlugin = (tabId) => {
-    delete knownTabs[tabId];
-}
-
 
 /**
- * If url and tab indicate an hbbtv app inject hbbtv_polyfill into page.
- * Add this on completed DOM as we need to access to e.g. OIPF video objects.
+ * Per-tab state lives in chrome.storage.session because the MV3 service worker is
+ * terminated when idle and would lose in-memory state.
+ * Fields per tab:
+ *  - knownUrl: url of the hbbtv app loaded in the tab
+ *  - popupState: state of the popup, popups are loaded anew everytime the popup icon is clicked
+ *  - userAgent: user agent to be used in the tab
+ *  - channel: channel to be used in the tab
+ * Each field is stored under its own key so concurrent updates of different fields can't overwrite each other.
  */
-chrome.webNavigation.onCommitted.addListener((details) => {
-    if ((knownTabs[details.tabId] && details.url.includes(knownTabs[details.tabId]))
-        // Plugin has been enabled via popup -- make sure frameId === 0 as polyfill is sometimes loaded mutliple times for urls 
+const tabStateKey = (field, tabId) => `${field}:${tabId}`;
+
+async function getTabState(field, tabId) {
+    const key = tabStateKey(field, tabId);
+    const result = await chrome.storage.session.get(key);
+    return result[key];
+}
+
+async function setTabState(field, tabId, value) {
+    await chrome.storage.session.set({ [tabStateKey(field, tabId)]: value });
+}
+
+async function removeTabState(field, tabId) {
+    await chrome.storage.session.remove(tabStateKey(field, tabId));
+}
+
+const TAB_STATE_FIELDS = ['knownUrl', 'popupState', 'userAgent', 'channel'];
+
+/**
+ * Session rule ids are derived from the tab id, so each tab has at most one user agent rule.
+ */
+async function applyUserAgentRule(tabId, userAgent) {
+    const rule = {
+        id: tabId,
+        priority: 1,
+        action: {
+            type: 'modifyHeaders',
+            requestHeaders: [{ header: 'user-agent', operation: 'set', value: userAgent }]
+        },
+        condition: { tabIds: [tabId] }
+    };
+    await chrome.declarativeNetRequest.updateSessionRules({
+        removeRuleIds: [tabId],
+        addRules: userAgent ? [rule] : []
+    });
+}
+
+const isHttpUrl = (url) => /^https?:\/\//i.test(url || '');
+
+/**
+ * The app url is appended unencoded after "?", so the address bar shows it readably
+ * and the plugin page can be reloaded or bookmarked without relying on session state.
+ */
+async function navigateToPluginPage(tabId, appUrl) {
+    const url = `${PLUGIN_PAGE_URL}?${appUrl}`;
+    const withoutFragment = (u) => u.split('#')[0];
+    const tab = await chrome.tabs.get(tabId);
+    // a navigation that changes only the fragment stays in the same document, so the app would not reload
+    if (withoutFragment(tab.url || '') === withoutFragment(url)) {
+        if (tab.url !== url) {
+            await chrome.tabs.update(tabId, { url });
+        }
+        await chrome.tabs.reload(tabId);
+    } else {
+        await chrome.tabs.update(tabId, { url });
+    }
+}
+
+function getAppUrlFromTabUrl(tabUrl) {
+    const pluginPagePrefix = `${PLUGIN_PAGE_URL}?`;
+    return tabUrl.startsWith(pluginPagePrefix) ? tabUrl.slice(pluginPagePrefix.length) : tabUrl;
+}
+
+async function getPolyfillBaseConfig(tabId) {
+    const [userAgent, channel] = await Promise.all([
+        getTabState('userAgent', tabId),
+        getTabState('channel', tabId)
+    ]);
+    return {
+        userAgent,
+        currentChannel: channel || defaultChannel
+    };
+}
+
+/**
+ * Runs in the main world of the app iframe, before the polyfill and the app's own scripts.
+ */
+function setupPolyfillConfig(userAgent, currentChannel) {
+    if (userAgent) {
+        Object.defineProperty(navigator, 'userAgent', { value: userAgent });
+    }
+    window.HBBTV_POLYFILL_NS = window.HBBTV_POLYFILL_NS || {};
+    window.HBBTV_POLYFILL_NS.currentChannel = currentChannel;
+}
+
+/**
+ * Inject channel config and user agent from plugin settings into the app iframe, then the content script loading the polyfill.
+ * The config is injected via the scripting API because MV3 blocks inline scripts added by content scripts.
+ */
+async function injectIntoAppFrame(tabId, frameId) {
+    const config = await getPolyfillBaseConfig(tabId);
+    const target = { tabId, frameIds: [frameId] };
+    await chrome.scripting.executeScript({
+        target,
+        world: 'MAIN',
+        injectImmediately: true,
+        func: setupPolyfillConfig,
+        args: [config.userAgent || null, config.currentChannel],
+    });
+    await chrome.scripting.executeScript({
+        target,
+        files: ['content_script_iframe.js'],
+        injectImmediately: true,
+    });
+}
+
+/**
+ * If url and tab indicate an hbbtv app inject content_script_iframe into the app iframe.
+ */
+chrome.webNavigation.onCommitted.addListener(async (details) => {
+    const [knownUrl, popupState] = await Promise.all([
+        getTabState('knownUrl', details.tabId),
+        getTabState('popupState', details.tabId)
+    ]);
+    if ((knownUrl && details.url.includes(knownUrl))
+        // Plugin has been enabled via popup -- make sure frameId === 0 as polyfill is sometimes loaded mutliple times for urls
         // that shouldn't trigger onDOMContentLoaded.
-        || popupStates[details.tabId] && popupStates[details.tabId].forcePlugin === true && details.frameId === 0
+        || popupState && popupState.forcePlugin === true && details.frameId === 0
     ) {
         // inject content_script_iframe into iframe
         if (details.parentFrameId === 0) { // inject into first level child frames
             console.log("exec content script in iframe", details);
-            chrome.tabs.executeScript(details.tabId, {
-                file: 'content_script_iframe.js',
-                runAt: 'document_start',
-                frameId: details.frameId,
-            });
+            injectIntoAppFrame(details.tabId, details.frameId)
+                .catch((error) => console.error("injecting into iframe failed", details, error));
         }
-        chrome.browserAction.setIcon({ tabId: details.tabId, path: "TV_active_128.png" });
+        chrome.action.setIcon({ tabId: details.tabId, path: { 16: "icon-active-16.png", 32: "icon-active-32.png" } });
     }
 });
 
-// replace user agent in requests
-chrome.webRequest.onBeforeSendHeaders.addListener(
-    function (details) {
-        if(userAgents[details.tabId]){
-            for (var i = 0; i < details.requestHeaders.length; ++i) {
-                if (details.requestHeaders[i].name === 'User-Agent') {
-                    details.requestHeaders[i].value = userAgents[details.tabId];
-                }
-                break;
-            }
-        }
-        return { requestHeaders: details.requestHeaders };
-    },
-    { urls: ['<all_urls>'] },
-    ['blocking', 'requestHeaders']
-);
-
 /**
- * Filter headers for hbbtv content-types.
+ * Detect hbbtv content-types. The content-type itself is rewritten by the static
+ * declarativeNetRequest rules in rules/hbbtv-content-type.json to avoid the browser downloading the page.
  */
 chrome.webRequest.onHeadersReceived.addListener((details) => {
-    var url = (details.url || ''), headers = details.responseHeaders;
-    if (url.indexOf('http') !== 0) { // if URL is not starting by http(s) then exit ...
-        return {
-            responseHeaders: headers
-        };
+    const url = details.url || '';
+    if (url.indexOf('http') !== 0 || details.tabId < 0) {
+        return;
     }
-    headers.forEach(function (header) {
-        var headerWithHbbtv = header.value.substring(0, knownMimeTypes.hbbtv.length) === knownMimeTypes.hbbtv ||
-            header.name.toLowerCase().substring(0, knownMimeTypes.atsc.length) === knownMimeTypes.atsc;
-        var headerWithCeHtml = header.value.substring(0, knownMimeTypes.cehtml.length) === knownMimeTypes.cehtml;
-        var headerWithOhtv = header.value.substring(0, knownMimeTypes.ohtv.length) === knownMimeTypes.ohtv;
-        var headerWithBml = header.value.substring(0, knownMimeTypes.bml.length) === knownMimeTypes.bml;
-        switch (header.name.toLowerCase()) {
-            case knownMimeTypes.atsc:
-            case 'content-type':
-                if (headerWithHbbtv || headerWithCeHtml || headerWithOhtv || headerWithBml) {
-                    header.value = 'application/xhtml+xml'; // override current content-type to avoid browser automatic download
-                    // store current url
-                    storeTabAndUrl(details.tabId, url);
-                    // reload the tab with the plugin.html
-                    if (details.parentFrameId === -1) {
-                        chrome.tabs.get(details.tabId, (tab) => {
-                            chrome.tabs.update(tab.id, { url: "plugin.html" });
-                        });
-                    }
-                }
-                break;
+    const isHbbTvResponse = (details.responseHeaders || []).some((header) => {
+        const name = header.name.toLowerCase();
+        const value = (header.value || '').toLowerCase();
+        if (name === knownMimeTypes.atsc) {
+            return true;
         }
+        return name === 'content-type' && [knownMimeTypes.hbbtv, knownMimeTypes.cehtml, knownMimeTypes.ohtv, knownMimeTypes.bml]
+            .some((mimeType) => value.startsWith(mimeType.toLowerCase()));
     });
-    return {
-        responseHeaders: headers
-    };
+    if (!isHbbTvResponse) {
+        return;
+    }
+    setTabState('knownUrl', details.tabId, url).then(() => {
+        // reload the tab with the plugin.html
+        if (details.parentFrameId === -1) {
+            return navigateToPluginPage(details.tabId, url);
+        }
+    }).catch((error) => console.error("handling hbbtv response failed", details, error));
 },
-    { urls: ['<all_urls>'] },
-    ['blocking', 'responseHeaders'].concat(navigator.userAgent.includes('Chrom') ? chrome.webRequest.OnHeadersReceivedOptions.EXTRA_HEADERS : [])
+    { urls: ['<all_urls>'], types: ['main_frame', 'sub_frame'] },
+    ['responseHeaders']
 );
 
+chrome.tabs.onRemoved.addListener((tabId) => {
+    Promise.all([
+        ...TAB_STATE_FIELDS.map((field) => removeTabState(field, tabId)),
+        applyUserAgentRule(tabId, undefined)
+    ]).catch((error) => console.error("cleaning up tab state failed", tabId, error));
+});
+
 /**
- * Listen for events from and content scripts.
+ * Handle a message from the plugin page or the popup.
  * {msg: {tabId, type/topic, message}} - payload of the message, the tab of the requesting popup.
+ * @returns the response to send back
  */
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => { //
+async function handleMessage(msg, sender) {
     // messages from content scripts
     if (msg.type === "getPolyfillBaseConfig") {
-        const defaultChannel = {
-            "channelType": 0,
-            "ccid": "ccid://1.0",
-            "nid": 12289,
-            "dsd": "",
-            "onid": 8468,
-            "tsid": 259,
-            "sid": 769,
-            "name": "Das Erste HD",
-            "longName": "Das Erste HD",
-            "description": "OIPF (SD&S) - TCServiceData doesn’t support yet!",
-            "authorised": true,
-            "genre": null,
-            "hidden": false,
-            "idType": 12,
-            "channelMaxBitRate": 0,
-            "manualBlock": false,
-            "majorChannel": 1,
-            "ipBroadcastID": "rtp://1.2.3.4/",
-            "locked": false
-        };
-        const channel = channels[sender.tab.id] ? channels[sender.tab.id].channel : defaultChannel;
-
-        const response = {
-            userAgent: userAgents[sender.tab.id],
-            currentChannel: channel
+        return getPolyfillBaseConfig(sender.tab.id);
+    }
+    if (msg.type === "setLocation") {
+        // the plugin page registers the app url it is about to load in its iframe
+        if (!isHttpUrl(msg.url)) {
+            return { type: "error" };
         }
-        sendResponse(response);
+        await setTabState('knownUrl', sender.tab.id, msg.url);
+        return {};
     }
-    else if (msg.type === "getLocation") {
-        // get the tabs original url
-        sendResponse(knownTabs[sender.tab.id]);
-    }
-    else if (msg.type === "userAgent") {
+    if (msg.type === "userAgent") {
         // storing userAgent and reload
-        userAgents[sender.tab.id] = msg.data.userAgent;
-        chrome.tabs.update(sender.tab.id, { url: "plugin.html" });
+        await setTabState('userAgent', sender.tab.id, msg.data.userAgent);
+        await applyUserAgentRule(sender.tab.id, msg.data.userAgent);
+        await navigateToPluginPage(sender.tab.id, await getTabState('knownUrl', sender.tab.id));
+        return {};
     }
-    else if (msg.type === "channelChange") {
+    if (msg.type === "channelChange") {
         // storing channel
-        channels[sender.tab.id] = msg.data.channel;
-        chrome.tabs.update(sender.tab.id, { url: msg.data.appUrl });
+        await setTabState('channel', sender.tab.id, msg.data.channel);
+        await chrome.tabs.update(sender.tab.id, { url: msg.data.appUrl });
+        return {};
     }
     // messages from popup service
     // messages from popup won't contain sender.tab.id - popup will set msg.tabId
-    else if (msg.type === "setPopupState") {
+    if (msg.type === "setPopupState") {
         // the popup state changed - store it and reload the tab
-        if (!popupStates[msg.tabId]) {
-            popupStates[msg.tabId] = {};
-        }
-        popupStates[msg.tabId] = { ...popupStates[msg.tabId], ...msg.message };
+        const popupState = { ...(await getTabState('popupState', msg.tabId)), ...msg.message };
+        await setTabState('popupState', msg.tabId, popupState);
         if (msg.message.forcePlugin === true) {
-            chrome.tabs.get(msg.tabId, (tab) => {
-                storeTabAndUrl(tab.id, tab.url);
-                chrome.tabs.update(tab.id, { url: "plugin.html" });
-            })
+            const tab = await chrome.tabs.get(msg.tabId);
+            const appUrl = getAppUrlFromTabUrl(tab.url);
+            await setTabState('knownUrl', tab.id, appUrl);
+            await navigateToPluginPage(tab.id, appUrl);
         }
         // restore url
         else if (msg.message.forcePlugin === false) {
-            chrome.tabs.get(msg.tabId, (tab) => {
-                const url = knownTabs[tab.id];
-                deleteTabFromHbbTvPlugin(tab.id);
-                chrome.tabs.update(tab.id, { url });
-            })
+            const url = await getTabState('knownUrl', msg.tabId);
+            await removeTabState('knownUrl', msg.tabId);
+            await chrome.tabs.update(msg.tabId, { url });
         }
+        return {};
     }
-    else if (msg.type === "getPopupState") {
+    if (msg.type === "getPopupState") {
         // get the tabs popup state
-        const response = popupStates[msg.tabId] ? popupStates[msg.tabId] : {};
-        sendResponse(response);
+        return (await getTabState('popupState', msg.tabId)) || {};
     }
-    else {
-        // unknown type
+    // unknown type
+    return { type: "error" };
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    handleMessage(msg, sender).then(sendResponse, (error) => {
+        console.error("handling message failed", msg, error);
         sendResponse({ type: "error" });
-    }
-    return;
-})
+    });
+    // keep the message channel open for the asynchronous response
+    return true;
+});
