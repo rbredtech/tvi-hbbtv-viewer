@@ -30,7 +30,7 @@ Then open `chrome://extensions`, enable **Developer mode**, click **Load unpacke
 
 ## Usage
 
-Open the URL of an HbbTV app. If the server sends an HbbTV content type, the app loads with the polyfill, and the remote control and bottom panel appear to the right of and below its 1280×720 area. Like on a TV, nothing of the app is shown outside that area. If the app is served as plain HTML, open it, click the toolbar icon and switch on **Enforce plugin**.
+Open the URL of an HbbTV app. If the server sends an HbbTV content type, the app loads with the polyfill, and the remote control and bottom panel appear to the right of and below its 1280×720 area. Like on a TV, nothing of the app is shown outside that area. From the second time an app page is opened on, the polyfill is in place before the app's first script runs; on the very first visit, scripts that run while the page is still loading may miss it. If the app is served as plain HTML, open it, click the toolbar icon and switch on **Enforce plugin**.
 
 Click into the app area to give it keyboard focus. The keyboard maps to remote control keys as follows:
 
@@ -69,6 +69,7 @@ Source layout under `src/js`:
 | --- | --- | --- |
 | `background.js` | Service worker | Detection; injects config, polyfill, dash.js and in-page extensions into the app page when it commits; per-tab state, user agent rules |
 | `content_script.js` | App page | Adds the viewer UI iframe behind the app and the Tiresias font |
+| `early-polyfill.js` | App page | Registered for app pages seen before; Chrome runs it at document start, so the polyfill and default user agent are there before the app's own scripts |
 | `hbbtv-polyfill/` | App page | OIPF objects, key events, video handling |
 | `in-page-extensions/` | App page | Reports keysets and location to the viewer UI, receives stream and key events |
 | `plugin-extensions/` | Viewer UI (`plugin.html`, transparent iframe in the app page) | Bottom panel, remote control, channel list |

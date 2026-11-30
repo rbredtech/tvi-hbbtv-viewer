@@ -10,6 +10,7 @@ const fixedBundleNames = {
   dashjs: "dashjs.js",
   content_script: "content_script.js",
   in_page_extensions: "in-page-extensions.js",
+  early_polyfill: "early-polyfill.js",
   plugin_extensions: "plugin-extensions.js",
 };
 
@@ -20,13 +21,14 @@ module.exports = {
   entry: {
     // standalone polyfill including dash.js; the extension injects the core and dash.js as separate files
     hbbtv_polyfill: path.join(__dirname, "src", "js", "hbbtv-polyfill", "standalone.js"),
-    hbbtv_polyfill_core: path.join(__dirname, "src", "js", "hbbtv-polyfill", "index.js"),
+    hbbtv_polyfill_core: path.join(__dirname, "src", "js", "hbbtv-polyfill", "core.js"),
     dashjs: path.join(__dirname, "src", "js", "dashjs-global.js"),
     popup: path.join(__dirname, "src", "js", "popup.js"),
     options: path.join(__dirname, "src", "js", "options.js"),
     background: path.join(__dirname, "src", "js", "background.js"),
     content_script: path.join(__dirname, "src", "js", "content_script.js"),
-    in_page_extensions: path.join(__dirname, "src", "js", "in-page-extensions", "index.js"),
+    in_page_extensions: path.join(__dirname, "src", "js", "in-page-extensions", "entry.js"),
+    early_polyfill: path.join(__dirname, "src", "js", "early-polyfill.js"),
     plugin_extensions: path.join(__dirname, "src", "js", "plugin-extensions", "index.js"),
   },
   output: {

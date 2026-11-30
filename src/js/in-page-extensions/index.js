@@ -13,8 +13,16 @@ const viewerUi = {
         }
     }
 };
-const messageHandler = new MessageHandler(window, viewerUi);
-const reporter = new StateReporterService(messageHandler);
-reporter.initialize();
-new StreamEventHandler(messageHandler);
-new KeyEventHandler(messageHandler);
+
+// injected like the polyfill, possibly twice (see loadPolyfill); only the first one sets up
+export function loadInPageExtensions() {
+    if (window.HBBTV_POLYFILL_NS.inPageExtensionsLoaded) {
+        return;
+    }
+    window.HBBTV_POLYFILL_NS.inPageExtensionsLoaded = true;
+    const messageHandler = new MessageHandler(window, viewerUi);
+    const reporter = new StateReporterService(messageHandler);
+    reporter.initialize();
+    new StreamEventHandler(messageHandler);
+    new KeyEventHandler(messageHandler);
+}

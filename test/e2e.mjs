@@ -26,6 +26,11 @@ const appXhtml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html PUBLIC "-//HbbTV//1.1.1//EN" "http://www.hbbtv.org/dtd/HbbTV-1.1.1.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head><title>hbbtv test app</title>
+<script type="text/javascript">//<![CDATA[
+window.seenInHead = { oipf: typeof window.oipfObjectFactory, hbbtvUa: /HbbTV/.test(navigator.userAgent) };
+window.redKeys = 0;
+document.addEventListener('keydown', function (event) { if (event.keyCode === 403) { window.redKeys++; } });
+//]]></script>
 <script type="text/javascript" src="/app.js"></script>
 </head>
 <body>
@@ -38,7 +43,10 @@ const requests = [];
 // set once the extension is loaded, for the page that tries to frame the viewer UI
 let extensionOrigin = '';
 const server = http.createServer((req, res) => {
-    requests.push({ url: req.url, ua: req.headers['user-agent'], dest: req.headers['sec-fetch-dest'], site: req.headers['sec-fetch-site'] });
+    // the browser's own favicon request can arrive late, after the next check started; it is not an app request
+    if (req.url !== '/favicon.ico') {
+        requests.push({ url: req.url, ua: req.headers['user-agent'], dest: req.headers['sec-fetch-dest'], site: req.headers['sec-fetch-site'] });
+    }
     if (req.url.startsWith('/app.xhtml') || req.url.startsWith('/app2.xhtml')) {
         res.writeHead(200, { 'Content-Type': 'application/vnd.hbbtv.xhtml+xml; charset=utf-8' });
         res.end(appXhtml);
@@ -331,7 +339,23 @@ try {
         // only while the service worker runs: after Chrome stopped it, waking it up can take longer than the app's first script
         const seenWhileParsing = await evalIn(await appPage(), 'window.seenWhileParsing');
         check('polyfill and config available to the app\'s scripts while the page is parsed',
-            seenWhileParsing?.oipf === 'object' && seenWhileParsing?.channel === 'Das Erste HD', seenWhileParsing);
+            seenWhileParsing?.oipf === 'object' && seenWhileParsing?.channel === 'FS 1', seenWhileParsing);
+
+        // after the first visit, the app page is registered for the early polyfill, which runs before inline head scripts
+        const registered = await evalIn((await targets()).find(isExtensionWorker), 'chrome.scripting.getRegisteredContentScripts()');
+        const seenInHead = await evalIn(await appPage(), 'window.seenInHead');
+        check('app page registered for the early polyfill, inline head scripts see polyfill and user agent',
+            registered?.[0]?.matches?.includes('http://127.0.0.1/app.xhtml*') && seenInHead?.oipf === 'object' && seenInHead?.hbbtvUa === true,
+            { matches: registered?.[0]?.matches, seenInHead });
+
+        // early polyfill and injection on commit both ran, the polyfill must still be set up only once
+        const page2 = connect((await appPage()).webSocketDebuggerUrl);
+        for (const type of ['keyDown', 'keyUp']) {
+            await page2.send('Input.dispatchKeyEvent', { type, key: 'r', code: 'KeyR', windowsVirtualKeyCode: 82 });
+        }
+        const redKeys = await page2.eval('window.redKeys');
+        page2.close();
+        check('polyfill set up once despite early and commit injection (one key press, one key event)', redKeys === 1, redKeys);
     }
 
     // user agent override, sent from the viewer UI like its "save" button does
@@ -391,10 +415,12 @@ try {
         await page.send('Page.reload');
         await sleep(3000);
         page.close();
-        const state = await evalIn(await appPage(), `({ ua: navigator.userAgent, oipf: typeof window.oipfObjectFactory, ui: !!document.getElementById('tvi-hbbtv-viewer-ui') })`);
+        const state = await evalIn(await appPage(), `({ ua: navigator.userAgent, oipf: typeof window.oipfObjectFactory, ui: !!document.getElementById('tvi-hbbtv-viewer-ui'),
+            seenInHead: window.seenInHead })`);
         check('after service worker stop: app reloaded with polyfill, viewer UI and user agent',
             workerStopped && state?.oipf === 'object' && state?.ui && state?.ua === testUa && requests.slice(before).every((r) => r.ua === testUa),
             { workerStopped, state, requests: requests.slice(before) });
+        check('after service worker stop: inline head scripts still see the polyfill (early polyfill)', state?.seenInHead?.oipf === 'object', state?.seenInHead);
     }
 
     // simulated browser restart: session state wiped, a reload detects the app again from its content type

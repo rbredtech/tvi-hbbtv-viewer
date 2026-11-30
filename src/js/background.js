@@ -1,3 +1,5 @@
+import { DEFAULT_CHANNEL, DEFAULT_USER_AGENT } from "./shared/defaults";
+
 var knownMimeTypes = {
     'hbbtv': 'application/vnd.hbbtv.xhtml+xml',
     'cehtml': 'application/ce-html+xml',
@@ -6,28 +8,6 @@ var knownMimeTypes = {
     'atsc': 'atsc-http-attributes'
     //'mheg': 'application/x-mheg-5',
     //'aitx': 'application/vnd.dvb.ait'
-};
-
-const defaultChannel = {
-    "channelType": 0,
-    "ccid": "ccid://1.0",
-    "nid": 12289,
-    "dsd": "",
-    "onid": 8468,
-    "tsid": 259,
-    "sid": 769,
-    "name": "Das Erste HD",
-    "longName": "Das Erste HD",
-    "description": "OIPF (SD&S) - TCServiceData doesn’t support yet!",
-    "authorised": true,
-    "genre": null,
-    "hidden": false,
-    "idType": 12,
-    "channelMaxBitRate": 0,
-    "manualBlock": false,
-    "majorChannel": 1,
-    "ipBroadcastID": "rtp://1.2.3.4/",
-    "locked": false
 };
 
 /**
@@ -118,12 +98,6 @@ async function applyUserAgentRule(tabId, userAgent) {
 
 const isHttpUrl = (url) => /^https?:\/\//i.test(url || '');
 
-/**
- * A TV always sends an HbbTV user agent, and apps rely on it, e.g. to detect the device. Used for app pages
- * whenever no user agent was saved in the bottom panel.
- */
-const DEFAULT_USER_AGENT = 'HbbTV/1.2.1 (+DRM;Samsung;SmartTV2015;T-HKM6DEUC-1490.3;;) HbbTVEmulator';
-
 async function getUserAgent(tabId) {
     return (await getTabState('userAgent', tabId)) || DEFAULT_USER_AGENT;
 }
@@ -136,7 +110,7 @@ async function getPolyfillBaseConfig(tabId) {
     ]);
     return {
         userAgent,
-        currentChannel: channel || defaultChannel,
+        currentChannel: channel || DEFAULT_CHANNEL,
         broadcastVideoUrl: broadcastVideo?.url,
         broadcastVideoIsDash: broadcastVideo?.isDash
     };
@@ -146,10 +120,12 @@ async function getPolyfillBaseConfig(tabId) {
  * Runs in the main world of the app page, before the polyfill and the app's own scripts.
  */
 function setupPolyfillConfig(userAgent, currentChannel, broadcastVideoUrl, broadcastVideoIsDash) {
+    // configurable: early-polyfill.js may already have set the default user agent, or run after this
     if (userAgent) {
-        Object.defineProperty(navigator, 'userAgent', { value: userAgent });
+        Object.defineProperty(navigator, 'userAgent', { value: userAgent, configurable: true });
     }
     window.HBBTV_POLYFILL_NS = window.HBBTV_POLYFILL_NS || {};
+    window.HBBTV_POLYFILL_NS.configured = true;
     window.HBBTV_POLYFILL_NS.currentChannel = currentChannel;
     if (broadcastVideoUrl) {
         window.HBBTV_POLYFILL_NS.broadcastVideoUrl = broadcastVideoUrl;
@@ -197,6 +173,43 @@ async function injectIntoAppPage(tabId, documentId, config) {
 }
 
 const originOf = (url) => (URL.canParse(url) ? new URL(url).origin : undefined);
+
+/**
+ * App pages seen before get the polyfill from a registered content script (early-polyfill.js): Chrome runs it at
+ * document start, before the app's inline head scripts and also while the service worker is stopped, which the
+ * injection on commit can't guarantee. Registered per app page url with any query, so other pages of the host,
+ * e.g. its regular website, stay untouched. Kept across browser restarts, for the most recently detected app pages.
+ */
+const EARLY_POLYFILL_SCRIPT_ID = 'early-polyfill';
+const MAX_EARLY_POLYFILL_PAGES = 100;
+let earlyPolyfillRegistration = Promise.resolve();
+
+function appPagePattern(url) {
+    const { protocol, hostname, pathname } = new URL(url);
+    // match patterns have no port, so this matches the page on any port
+    return `${protocol}//${hostname}${pathname}*`;
+}
+
+function registerEarlyPolyfill(url) {
+    // updates of the registration run one after another, so concurrent detections don't overwrite each other
+    earlyPolyfillRegistration = earlyPolyfillRegistration.then(async () => {
+        const pattern = appPagePattern(url);
+        const [registered] = await chrome.scripting.getRegisteredContentScripts({ ids: [EARLY_POLYFILL_SCRIPT_ID] });
+        const matches = registered?.matches || [];
+        if (matches.includes(pattern)) {
+            return;
+        }
+        const script = {
+            id: EARLY_POLYFILL_SCRIPT_ID,
+            matches: [...matches, pattern].slice(-MAX_EARLY_POLYFILL_PAGES),
+            js: ['early-polyfill.js'],
+            runAt: 'document_start',
+            world: 'MAIN',
+            persistAcrossSessions: true,
+        };
+        await (registered ? chrome.scripting.updateContentScripts([script]) : chrome.scripting.registerContentScripts([script]));
+    }).catch((error) => console.error("registering the early polyfill failed", url, error));
+}
 
 /**
  * User agent rule changes of a tab are applied in navigation order. Each change waits for storage, and a slower
@@ -295,6 +308,7 @@ chrome.webRequest.onHeadersReceived.addListener((details) => {
         return;
     }
     detectedAppUrls.set(details.tabId, url);
+    registerEarlyPolyfill(url);
     const config = getPolyfillBaseConfig(details.tabId);
     preparedConfigs.set(details.tabId, config);
     config.catch((error) => {

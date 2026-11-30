@@ -45,9 +45,19 @@ function initDom() {
     console.log("hbbtv-polyfill: loaded");
 }
 
-initGlobals();
-if (!document.body) {
-    document.addEventListener("DOMContentLoaded", initDom);
-} else {
-    initDom();
+/**
+ * The extension can inject the polyfill twice into an app page: at document start for app pages it has seen before
+ * (early-polyfill.js), and again when the page commits. Only the first one sets it up.
+ */
+export function loadPolyfill() {
+    if (window.HBBTV_POLYFILL_NS && window.HBBTV_POLYFILL_NS.polyfillLoaded) {
+        return;
+    }
+    initGlobals();
+    window.HBBTV_POLYFILL_NS.polyfillLoaded = true;
+    if (!document.body) {
+        document.addEventListener("DOMContentLoaded", initDom);
+    } else {
+        initDom();
+    }
 }
