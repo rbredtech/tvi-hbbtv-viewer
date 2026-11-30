@@ -158,33 +158,49 @@ function setupPolyfillConfig(userAgent, currentChannel, broadcastVideoUrl, broad
 }
 
 /**
- * Inject channel config and user agent from plugin settings into the app page, then the content script that loads
- * the polyfill and adds the viewer UI. The app stays the tab's own page, so the address bar shows its real url.
- * The config is injected via the scripting API because MV3 blocks inline scripts added by content scripts.
+ * Inject channel config, user agent, polyfill and in-page extensions into the app page, then the content script that
+ * adds the viewer UI. The app stays the tab's own page, so the address bar shows its real url.
+ * The scripts are injected right when the page commits, so the polyfill's globals exist before the app's scripts run.
  */
-async function injectIntoAppPage(tabId, documentId) {
-    const config = await getPolyfillBaseConfig(tabId);
+async function injectIntoAppPage(tabId, documentId, config) {
     // the exact document that committed, not whatever the tab shows once the storage reads are done
     const target = { tabId, documentIds: [documentId] };
-    await chrome.scripting.executeScript({
-        target,
-        world: 'MAIN',
-        injectImmediately: true,
-        func: setupPolyfillConfig,
-        args: [config.userAgent, config.currentChannel, config.broadcastVideoUrl || null, config.broadcastVideoIsDash === true],
-    });
-    await chrome.scripting.executeScript({
-        target,
-        files: ['content_script.js'],
-        injectImmediately: true,
-    });
+    // sent without waiting for each other, every round trip lets the app's parser get further;
+    // Chrome runs injections into a document in the order they were requested
+    await Promise.all([
+        chrome.scripting.executeScript({
+            target,
+            world: 'MAIN',
+            injectImmediately: true,
+            func: setupPolyfillConfig,
+            args: [config.userAgent, config.currentChannel, config.broadcastVideoUrl || null, config.broadcastVideoIsDash === true],
+        }),
+        chrome.scripting.executeScript({
+            target,
+            world: 'MAIN',
+            injectImmediately: true,
+            files: ['hbbtv_polyfill_core.js', 'in-page-extensions.js'],
+        }),
+        // separate and after the polyfill, see hbbtv-polyfill/dash.js
+        chrome.scripting.executeScript({
+            target,
+            world: 'MAIN',
+            injectImmediately: true,
+            files: ['dashjs.js'],
+        }),
+        chrome.scripting.executeScript({
+            target,
+            files: ['content_script.js'],
+            injectImmediately: true,
+        }),
+    ]);
 }
 
 const originOf = (url) => (URL.canParse(url) ? new URL(url).origin : undefined);
 
 /**
- * Navigation events of a tab are handled one after another. The handlers wait for storage, and a slower handler
- * for an earlier page must not apply its user agent after the tab already moved on to the next page.
+ * User agent rule changes of a tab are applied in navigation order. Each change waits for storage, and a slower
+ * change for an earlier page must not apply its user agent after the tab already moved on to the next page.
  */
 const tabTaskQueues = new Map();
 
@@ -202,35 +218,53 @@ function runInTabOrder(tabId, task) {
 }
 
 /**
- * If url and tab indicate an hbbtv app, inject the polyfill and viewer UI into the tab's page.
+ * The last detected app url per tab, also kept in memory: the page commits right after detection, possibly before
+ * knownUrl is written to storage. Storage still covers a service worker restart in between.
  */
-async function handleMainFrameCommit({ tabId, url, documentId }) {
-    const [knownUrl, popupState] = await Promise.all([
+const detectedAppUrls = new Map();
+// the app's config, read as soon as the app is detected, so injecting on commit doesn't wait for storage
+const preparedConfigs = new Map();
+
+/**
+ * Decides what a committed main frame page is: an hbbtv app, another page of the app's origin, or a regular page.
+ */
+async function classifyCommit(tabId, url) {
+    const detectedUrl = detectedAppUrls.get(tabId);
+    if (detectedUrl && url.includes(detectedUrl) && preparedConfigs.has(tabId)) {
+        return { isApp: true, keepsUserAgent: true, config: await preparedConfigs.get(tabId) };
+    }
+    const [storedKnownUrl, popupState, config] = await Promise.all([
         getTabState('knownUrl', tabId),
-        getTabState('popupState', tabId)
+        getTabState('popupState', tabId),
+        getPolyfillBaseConfig(tabId)
     ]);
+    const knownUrl = detectedAppUrls.get(tabId) || storedKnownUrl;
     // knownUrl is set when an hbbtv content type was detected, forcePlugin by the popup for the origin it was enabled on
     const isForced = popupState?.forcePlugin === true && originOf(url) === popupState.forcedOrigin;
-    if ((knownUrl && url.includes(knownUrl)) || isForced) {
-        // for forced pages, which are not detected by their response
-        await applyUserAgentRule(tabId, await getUserAgent(tabId));
-        chrome.action.setIcon({ tabId, path: { 16: "icon-active-16.png", 32: "icon-active-32.png" } });
-        await injectIntoAppPage(tabId, documentId);
-    } else if (knownUrl && originOf(url) === originOf(knownUrl)) {
-        // another page of the app, e.g. one served as plain html: no polyfill, but its requests keep the TV user agent
-        await applyUserAgentRule(tabId, await getUserAgent(tabId));
-    } else {
-        // the tab left the app, regular pages must not get the TV user agent
-        await applyUserAgentRule(tabId, undefined);
-    }
+    const isApp = Boolean((knownUrl && url.includes(knownUrl)) || isForced);
+    // other pages of the app's origin, e.g. served as plain html, get no polyfill but keep the TV user agent
+    const keepsUserAgent = isApp || Boolean(knownUrl && originOf(url) === originOf(knownUrl));
+    return { isApp, keepsUserAgent, config };
 }
 
 chrome.webNavigation.onCommitted.addListener((details) => {
     if (details.frameId !== 0) {
         return;
     }
-    runInTabOrder(details.tabId, () => handleMainFrameCommit(details))
-        .catch((error) => console.error("handling navigation failed", details, error));
+    const { tabId, url, documentId } = details;
+    const commit = classifyCommit(tabId, url);
+    commit.then(({ isApp, config }) => {
+        if (isApp) {
+            chrome.action.setIcon({ tabId, path: { 16: "icon-active-16.png", 32: "icon-active-32.png" } });
+            return injectIntoAppPage(tabId, documentId, config);
+        }
+    }).catch((error) => console.error("injecting into app page failed", details, error));
+    // queued right away, so the user agent changes keep the order of the navigations
+    runInTabOrder(tabId, async () => {
+        const { keepsUserAgent, config } = await commit;
+        // for forced pages, which are not detected by their response, the rule is set here; regular pages lose it
+        await applyUserAgentRule(tabId, keepsUserAgent ? config.userAgent : undefined);
+    }).catch((error) => console.error("updating user agent failed", details, error));
 });
 
 /**
@@ -254,6 +288,13 @@ chrome.webRequest.onHeadersReceived.addListener((details) => {
     if (!isHbbTvResponse) {
         return;
     }
+    detectedAppUrls.set(details.tabId, url);
+    const config = getPolyfillBaseConfig(details.tabId);
+    preparedConfigs.set(details.tabId, config);
+    config.catch((error) => {
+        console.error("reading the app config failed", details, error);
+        preparedConfigs.delete(details.tabId);
+    });
     // the user agent rule is applied here already, before the app's own requests start
     runInTabOrder(details.tabId, async () => {
         await setTabState('knownUrl', details.tabId, url);
@@ -265,6 +306,8 @@ chrome.webRequest.onHeadersReceived.addListener((details) => {
 );
 
 chrome.tabs.onRemoved.addListener((tabId) => {
+    detectedAppUrls.delete(tabId);
+    preparedConfigs.delete(tabId);
     Promise.all([
         ...TAB_STATE_FIELDS.map((field) => removeTabState(field, tabId)),
         applyUserAgentRule(tabId, undefined)
@@ -322,6 +365,8 @@ async function handleMessage(msg, sender) {
         const popupState = { ...(await getTabState('popupState', msg.tabId)), ...msg.message, forcedOrigin: originOf(tab.url) };
         await setTabState('popupState', msg.tabId, popupState);
         if (msg.message.forcePlugin === false) {
+            detectedAppUrls.delete(msg.tabId);
+            preparedConfigs.delete(msg.tabId);
             await removeTabState('knownUrl', msg.tabId);
         }
         if (typeof msg.message.forcePlugin === 'boolean') {

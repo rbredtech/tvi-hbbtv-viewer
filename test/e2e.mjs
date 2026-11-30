@@ -42,7 +42,8 @@ const server = http.createServer((req, res) => {
         res.end(appXhtml);
     } else if (req.url.startsWith('/app.js')) {
         res.writeHead(200, { 'Content-Type': 'text/javascript' });
-        res.end('window.appScriptRan = true;');
+        // what the app's first script sees while the page is still being parsed
+        res.end('window.appScriptRan = true; window.seenWhileParsing = { oipf: typeof window.oipfObjectFactory, channel: window.HBBTV_POLYFILL_NS && window.HBBTV_POLYFILL_NS.currentChannel.name };');
     } else if (req.url.startsWith('/plain.html')) {
         res.writeHead(200, { 'Content-Type': 'text/html' });
         res.end('<html><body>plain</body></html>');
@@ -320,6 +321,10 @@ try {
         check('default HbbTV user agent in the app page, the panel and all request headers (also the main document)',
             pageUa === defaultUa && panelUa === defaultUa && reloadRequests.some((r) => r.url.startsWith('/app.xhtml')) && reloadRequests.every((r) => r.ua === defaultUa),
             { pageUa, panelUa, reloadRequests });
+        // only while the service worker runs: after Chrome stopped it, waking it up can take longer than the app's first script
+        const seenWhileParsing = await evalIn(await appPage(), 'window.seenWhileParsing');
+        check('polyfill and config available to the app\'s scripts while the page is parsed',
+            seenWhileParsing?.oipf === 'object' && seenWhileParsing?.channel === 'Das Erste HD', seenWhileParsing);
     }
 
     // user agent override, sent from the viewer UI like its "save" button does

@@ -22,8 +22,6 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "hbbtv_polyfill.js",
-        "in-page-extensions.js",
         "plugin.html",
         "TiresiasPCfont.ttf"
       ],

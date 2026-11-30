@@ -6,6 +6,8 @@ const packageJson = require("./package.json");
 // bundles that are injected into web pages or referenced by fixed name from the manifest
 const fixedBundleNames = {
   hbbtv_polyfill: "hbbtv_polyfill.js",
+  hbbtv_polyfill_core: "hbbtv_polyfill_core.js",
+  dashjs: "dashjs.js",
   content_script: "content_script.js",
   in_page_extensions: "in-page-extensions.js",
   plugin_extensions: "plugin-extensions.js",
@@ -16,7 +18,10 @@ module.exports = {
   // MV3 extension pages forbid eval, which webpack's default development devtool relies on
   devtool: "cheap-source-map",
   entry: {
-    hbbtv_polyfill: path.join(__dirname, "src", "js", "hbbtv-polyfill", "index.js"),
+    // standalone polyfill including dash.js; the extension injects the core and dash.js as separate files
+    hbbtv_polyfill: path.join(__dirname, "src", "js", "hbbtv-polyfill", "standalone.js"),
+    hbbtv_polyfill_core: path.join(__dirname, "src", "js", "hbbtv-polyfill", "index.js"),
+    dashjs: path.join(__dirname, "src", "js", "dashjs-global.js"),
     popup: path.join(__dirname, "src", "js", "popup.js"),
     options: path.join(__dirname, "src", "js", "options.js"),
     background: path.join(__dirname, "src", "js", "background.js"),

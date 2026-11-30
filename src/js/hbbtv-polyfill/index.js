@@ -1,8 +1,12 @@
 import { keyEventInit } from "./keyevent-init.js";
-import { hbbtvFn } from "./hbbtv.js";
+import { hbbtvFn, mixinOipfObjects } from "./hbbtv.js";
 import { VideoHandler } from "./hbb-video-handler.js";
 
-function init() {
+/**
+ * Globals an app may use while the page is still being parsed, e.g. oipfObjectFactory or the key constants.
+ * Set up right away, the extension injects the polyfill when the page commits, before the app's scripts run.
+ */
+function initGlobals() {
     console.log("hbbtv-polyfill: load");
     // global helper namespace to simplify testing
     window.HBBTV_POLYFILL_NS = window.HBBTV_POLYFILL_NS || {
@@ -24,20 +28,26 @@ function init() {
         'dsd': ''
     };
 
+    keyEventInit();
+    hbbtvFn();
+}
+
+// everything that works on the document's elements
+function initDom() {
     // set body position
     document.body.style.position = "absolute";
     document.body.style.width = "1280px";
     document.body.style.height = "720px";
 
-    keyEventInit();
-    hbbtvFn();
-
+    mixinOipfObjects();
     new VideoHandler().initialize();
 
     console.log("hbbtv-polyfill: loaded");
 }
+
+initGlobals();
 if (!document.body) {
-    document.addEventListener("DOMContentLoaded", init);
+    document.addEventListener("DOMContentLoaded", initDom);
 } else {
-    init();
+    initDom();
 }

@@ -269,9 +269,12 @@ export const hbbtvFn = function () {
 
 
     // 7.16.5 Extensions for playback of selected media components -----------------
+};
 
-    // Detect existing hbb objects and append oipf functionality
-
+/**
+ * Detect existing hbb objects and append oipf functionality. Needs the DOM, unlike hbbtvFn.
+ */
+export const mixinOipfObjects = function () {
     // inject properties of source into target
     function mixin(source, target) {
         for (var prop in source) {

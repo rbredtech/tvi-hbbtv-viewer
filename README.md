@@ -67,8 +67,8 @@ Source layout under `src/js`:
 
 | Path | Runs in | Purpose |
 | --- | --- | --- |
-| `background.js` | Service worker | Detection, injection into the app page, per-tab state, user agent rules |
-| `content_script.js` | App page | Injects the polyfill and in-page extensions, adds the viewer UI iframe behind the app |
+| `background.js` | Service worker | Detection; injects config, polyfill, dash.js and in-page extensions into the app page when it commits; per-tab state, user agent rules |
+| `content_script.js` | App page | Adds the viewer UI iframe behind the app and the Tiresias font |
 | `hbbtv-polyfill/` | App page | OIPF objects, key events, video handling |
 | `in-page-extensions/` | App page | Reports keysets and location to the viewer UI, receives stream and key events |
 | `plugin-extensions/` | Viewer UI (`plugin.html`, transparent iframe in the app page) | Bottom panel, remote control, channel list |

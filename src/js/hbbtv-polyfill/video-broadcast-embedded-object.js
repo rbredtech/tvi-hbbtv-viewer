@@ -5,7 +5,7 @@
  * 7.13.1 The video/broadcast embedded object
  */
 
-import { MediaPlayer } from "dashjs";
+import { createDashPlayer } from "./dash";
 import { playMedia } from "./autoplay";
 
 const DEFAULT_BROADCAST_VIDEO_URL = "https://videos.pexels.com/video-files/6973424/6973424-uhd_2560_1440_25fps.mp4";
@@ -35,7 +35,7 @@ export class OipfVideoBroadcastMapper {
                 ? window.HBBTV_POLYFILL_NS.broadcastVideoIsDash
                 : isDashUrl(videoUrl);
             if (isDash) {
-                this.dashPlayer = MediaPlayer().create();
+                this.dashPlayer = createDashPlayer();
                 this.dashPlayer.initialize(this.videoTag, videoUrl, true);
             } else {
                 this.videoTag.src = videoUrl;
