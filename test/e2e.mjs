@@ -212,12 +212,10 @@ try {
             bottomUi: !!document.getElementById('hbbtv-extension-bottom-ui'),
             remote: !!document.getElementById('power-button'),
             channels: document.querySelectorAll('.channel-list-item').length,
-            location: document.getElementById('text-location')?.textContent,
             background: getComputedStyle(document.body).backgroundColor
         })`);
         check('viewer UI rendered with a transparent background (bottom ui, remote, channel list)',
             ui?.bottomUi && ui?.remote && ui?.channels > 0 && ui?.background === 'rgba(0, 0, 0, 0)', ui);
-        check('in-page extension reports the app location to the viewer UI', ui?.location?.includes('/app.xhtml'), ui?.location);
     }
 
     // remote control: the app registers the navigation keyset, the OK button lights up and its click reaches the app as a key event
@@ -366,14 +364,16 @@ try {
 
     // navigation inside the app: the tab shows the new page with polyfill and UI, reload and user agent change stay on it
     {
-        const page2Url = `${base}/app2.xhtml?page=2`;
+        // the "id" parameter names the current channel, which the channel list highlights from the location the app reports
+        const page2Url = `${base}/app2.xhtml?page=2&id=3`;
         await evalIn(await appPage(), `setTimeout(() => { location.href = ${JSON.stringify(page2Url)}; }, 0)`);
         await sleep(3000);
         const page = await appPage();
         const state = await evalIn(page, `({ oipf: typeof window.oipfObjectFactory, ui: !!document.getElementById('tvi-hbbtv-viewer-ui') })`);
-        const location = await evalIn(await appUi(), `document.getElementById('text-location')?.textContent`);
+        const activeChannel = await evalIn(await appUi(), `document.querySelector('.channel-list-item.active')?.id`);
         check('navigation inside the app: tab shows the new url with polyfill and viewer UI',
-            page?.url === page2Url && state?.oipf === 'object' && state?.ui && location === page2Url, { url: page?.url, state, location });
+            page?.url === page2Url && state?.oipf === 'object' && state?.ui, { url: page?.url, state });
+        check('app location reaches the viewer UI: channel list highlights the channel from the url', activeChannel === '3', activeChannel);
 
         const before = requests.length;
         await fireIn(await appUi(), `document.getElementById('power-button').click()`, 3000);

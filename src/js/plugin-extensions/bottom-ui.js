@@ -6,12 +6,8 @@ export class BottomUi {
     constructor(messageHandler) {
         this.bottomUiDiv;
         this.messageHandler = messageHandler;
-        this.messageHandler.subscribe("iframeLocation", this.onIframeLocation.bind(this));
     }
 
-    onIframeLocation(data) {// {href}
-        document.getElementById("text-location").innerHTML = data.href;
-    }
     initialize() {
         // add container
         const body = document.getElementsByTagName("body")[0];
