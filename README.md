@@ -8,7 +8,7 @@ A Chrome extension for developing and testing HbbTV apps in a desktop browser. W
 - **HbbTV polyfill** injected into the app: `oipfObjectFactory`, the `application/oipfApplicationManager` object with keysets, `video/broadcast` with a channel config, and A/V control objects for MP4, MP3 and MPEG-DASH (played via [dash.js](https://github.com/Dash-Industry-Forum/dash.js)).
 - **Virtual remote control** whose buttons light up according to the keyset the app has registered, plus keyboard shortcuts for every remote key.
 - **Channel list** to switch the simulated broadcast channel and load that channel's app.
-- **User agent override** per tab, applied to both the HTTP requests and `navigator.userAgent`.
+- **HbbTV user agent**: apps see a standard HbbTV user agent by default, which can be overridden per tab; it applies to both the HTTP requests and `navigator.userAgent`.
 - **Custom broadcast video**: any MP4 or MPEG-DASH stream URL can replace the default video behind `video/broadcast`.
 - **Stream events** sent to the app from a form in the viewer.
 - **Real URL in the address bar**: the app is the tab's own page, so reloading and bookmarking work as with any page.
@@ -46,7 +46,7 @@ Click into the app area to give it keyboard focus. The keyboard maps to remote c
 | `` ` `` on US layouts, `Ö` on German layouts | Fast forward |
 | F5 | Reload the app |
 
-The power button on the virtual remote reloads the app. To change the user agent, edit it in the bottom panel and click **save**. The app reloads with the new user agent, which applies only to that tab.
+The power button on the virtual remote reloads the app. To change the user agent, edit it in the bottom panel and click **save**. The app reloads with the new user agent, which applies only to that tab. Saving an empty field returns to the default, `HbbTV/1.2.1 (+DRM;Samsung;SmartTV2015;T-HKM6DEUC-1490.3;;) HbbTVEmulator`. When the tab leaves the app for a regular page, that page gets the browser's normal user agent again.
 
 To use your own broadcast video, enter an MP4 or DASH URL under **Broadcast video** in the bottom panel and click **save**. The app reloads with that video. A URL is treated as DASH if its path ends in `.mpd` or the server responds with a DASH content type (`application/dash+xml`), which is checked once when saving. The URL applies to all tabs and is remembered across browser restarts. Clear the field and save to return to the default video.
 

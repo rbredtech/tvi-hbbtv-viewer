@@ -304,6 +304,22 @@ try {
         }
     }
 
+    // without a saved user agent, app pages get a standard HbbTV user agent, in the page and in request headers
+    const defaultUa = 'HbbTV/1.2.1 (+DRM;Samsung;SmartTV2015;T-HKM6DEUC-1490.3;;) HbbTVEmulator';
+    {
+        const pageUa = await evalIn(await appPage(), 'navigator.userAgent');
+        const panelUa = await evalIn(await appUi(), `document.getElementById('input-useragent').value`);
+        const page = connect((await appPage()).webSocketDebuggerUrl);
+        const before = requests.length;
+        await page.send('Page.reload');
+        await sleep(3000);
+        page.close();
+        const reloadRequests = requests.slice(before);
+        check('default HbbTV user agent in the app page, the panel and all request headers (also the main document)',
+            pageUa === defaultUa && panelUa === defaultUa && reloadRequests.some((r) => r.url.startsWith('/app.xhtml')) && reloadRequests.every((r) => r.ua === defaultUa),
+            { pageUa, panelUa, reloadRequests });
+    }
+
     // user agent override, sent from the viewer UI like its "save" button does
     const testUa = 'HbbTV/1.5.1 (+DRM; TVI; E2E; 1.0; 1.0;) CE-HTML/1.0';
     {
@@ -464,6 +480,24 @@ try {
         const storedAfterClear = await evalIn((await targets()).find(isExtensionWorker), `chrome.storage.local.get(null)`);
         check('empty broadcast video url restores the default video',
             defaultSrc?.startsWith('https://videos.pexels.com/') && !('broadcastVideo' in (storedAfterClear || {})), { defaultSrc, storedAfterClear });
+    }
+
+    // saving an empty user agent restores the default; leaving the app removes the TV user agent from the tab
+    {
+        await fireIn(await appUi(), `chrome.runtime.sendMessage({ type: 'userAgent', data: { userAgent: '' } })`, 3000);
+        const restoredUa = await evalIn(await appPage(), 'navigator.userAgent');
+        check('empty user agent restores the default', restoredUa === defaultUa, restoredUa);
+
+        await evalIn(await appPage(), `setTimeout(() => { location.href = ${JSON.stringify(`${base}/plain.html?left=app`)}; }, 0)`);
+        await sleep(2000);
+        const before = requests.length;
+        const left = await appPage();
+        const leftUa = await evalIn(left, `fetch('/plain.html?after=leaving').then(() => navigator.userAgent)`);
+        const afterLeaving = requests.slice(before);
+        const rules = await evalIn((await targets()).find(isExtensionWorker), 'chrome.declarativeNetRequest.getSessionRules()');
+        check('leaving the app for a regular page drops the TV user agent in that tab',
+            left?.url === `${base}/plain.html?left=app` && !leftUa?.includes('HbbTV') && afterLeaving.length > 0 && afterLeaving.every((r) => !r.ua.includes('HbbTV')) && rules?.length === 0,
+            { url: left?.url, leftUa, afterLeaving, rules });
     }
 
     // closing a tab cleans up its state and user agent rule

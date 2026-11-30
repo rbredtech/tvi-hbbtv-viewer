@@ -118,9 +118,19 @@ async function applyUserAgentRule(tabId, userAgent) {
 
 const isHttpUrl = (url) => /^https?:\/\//i.test(url || '');
 
+/**
+ * A TV always sends an HbbTV user agent, and apps rely on it, e.g. to detect the device. Used for app pages
+ * whenever no user agent was saved in the bottom panel.
+ */
+const DEFAULT_USER_AGENT = 'HbbTV/1.2.1 (+DRM;Samsung;SmartTV2015;T-HKM6DEUC-1490.3;;) HbbTVEmulator';
+
+async function getUserAgent(tabId) {
+    return (await getTabState('userAgent', tabId)) || DEFAULT_USER_AGENT;
+}
+
 async function getPolyfillBaseConfig(tabId) {
     const [userAgent, channel, broadcastVideo] = await Promise.all([
-        getTabState('userAgent', tabId),
+        getUserAgent(tabId),
         getTabState('channel', tabId),
         getBroadcastVideo()
     ]);
@@ -160,7 +170,7 @@ async function injectIntoAppPage(tabId) {
         world: 'MAIN',
         injectImmediately: true,
         func: setupPolyfillConfig,
-        args: [config.userAgent || null, config.currentChannel, config.broadcastVideoUrl || null, config.broadcastVideoIsDash === true],
+        args: [config.userAgent, config.currentChannel, config.broadcastVideoUrl || null, config.broadcastVideoIsDash === true],
     });
     await chrome.scripting.executeScript({
         target,
@@ -182,9 +192,16 @@ chrome.webNavigation.onCommitted.addListener(async (details) => {
     ]);
     // knownUrl is set when an hbbtv content type was detected, forcePlugin by the popup for any page
     if ((knownUrl && details.url.includes(knownUrl)) || popupState?.forcePlugin === true) {
+        // for forced pages, which are not detected by their response
+        applyUserAgentRule(details.tabId, await getUserAgent(details.tabId))
+            .catch((error) => console.error("applying user agent failed", details, error));
         injectIntoAppPage(details.tabId)
             .catch((error) => console.error("injecting into app page failed", details, error));
         chrome.action.setIcon({ tabId: details.tabId, path: { 16: "icon-active-16.png", 32: "icon-active-32.png" } });
+    } else {
+        // the tab left the app, regular pages must not get the TV user agent
+        applyUserAgentRule(details.tabId, undefined)
+            .catch((error) => console.error("removing user agent failed", details, error));
     }
 });
 
@@ -209,7 +226,10 @@ chrome.webRequest.onHeadersReceived.addListener((details) => {
     if (!isHbbTvResponse) {
         return;
     }
+    // the user agent rule is applied here already, before the app's own requests start
     setTabState('knownUrl', details.tabId, url)
+        .then(() => getUserAgent(details.tabId))
+        .then((userAgent) => applyUserAgentRule(details.tabId, userAgent))
         .catch((error) => console.error("handling hbbtv response failed", details, error));
 },
     { urls: ['<all_urls>'], types: ['main_frame'] },
@@ -234,9 +254,14 @@ async function handleMessage(msg, sender) {
         return getPolyfillBaseConfig(sender.tab.id);
     }
     if (msg.type === "userAgent") {
-        // storing userAgent and reload the app
-        await setTabState('userAgent', sender.tab.id, msg.data.userAgent);
-        await applyUserAgentRule(sender.tab.id, msg.data.userAgent);
+        // storing userAgent and reload the app; an empty user agent restores the default
+        const userAgent = (msg.data?.userAgent || '').trim();
+        if (userAgent) {
+            await setTabState('userAgent', sender.tab.id, userAgent);
+        } else {
+            await removeTabState('userAgent', sender.tab.id);
+        }
+        await applyUserAgentRule(sender.tab.id, await getUserAgent(sender.tab.id));
         await chrome.tabs.reload(sender.tab.id);
         return {};
     }
