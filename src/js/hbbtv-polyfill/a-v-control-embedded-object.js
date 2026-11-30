@@ -7,6 +7,7 @@
 
 // import dashjs file --> we want it sync so don't pull from cdn ->  downside is we need a copy in repo TODO: fetch latest in build process
 import { MediaPlayer } from "dashjs";
+import { playMedia } from "./autoplay";
 
 var _DEBUG_ = false;
 const PLAY_STATES = {
@@ -85,7 +86,7 @@ export class OipfAVControlMapper {
                 setTimeout(() => {
                     this.avControlObject.speed = speed;
                     this.videoElement.playbackRate = speed;
-                    this.videoElement.play().catch((e) => {
+                    playMedia(this.videoElement).catch((e) => {
                         console.error(e.message);
                         this.avControlObject.error = 5;
                         //  this.videoElement.dispatchEvent(new Event('error'));
@@ -95,7 +96,7 @@ export class OipfAVControlMapper {
             else if (speed < 0) {
                 this.avControlObject.speed = speed;
                 this.videoElement.playbackRate = 1.0;
-                this.videoElement.play().catch((e) => {
+                playMedia(this.videoElement).catch((e) => {
                     console.error(e.message);
                     this.avControlObject.error = 5;
                     //  this.videoElement.dispatchEvent(new Event('error'));

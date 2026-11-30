@@ -6,6 +6,7 @@
  */
 
 import { MediaPlayer } from "dashjs";
+import { playMedia } from "./autoplay";
 
 const DEFAULT_BROADCAST_VIDEO_URL = "https://videos.pexels.com/video-files/6973424/6973424-uhd_2560_1440_25fps.mp4";
 
@@ -40,6 +41,10 @@ export class OipfVideoBroadcastMapper {
                 this.videoTag.src = videoUrl;
             }
             oipfPluginObject.appendChild(this.videoTag);
+            // the autoplay attribute alone stays silent when the browser blocks autoplay, so start it explicitly
+            playMedia(this.videoTag).catch((e) => {
+                console.log("hbbtv-polyfill:", e, e.message, videoUrl);
+            });
             oipfPluginObject.playState = 2;
             console.info('hbbtv-polyfill: BROADCAST VIDEO PLAYER ... ADDED');
         }
@@ -60,7 +65,7 @@ export class OipfVideoBroadcastMapper {
                     console.log("hbbtv-polyfill:", e);
                 };
                 console.log("hbbtv-polyfill: now play");
-                player.play().catch((e) => {
+                playMedia(player).catch((e) => {
                     console.log("hbbtv-polyfill:", e, e.message, player.src);
                 });
                 oipfPluginObject.playState = 2;

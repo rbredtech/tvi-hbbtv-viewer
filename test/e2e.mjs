@@ -200,6 +200,36 @@ try {
         check('video/broadcast object polyfilled', state?.videoBroadcast === 'function', state?.videoBroadcast);
     }
 
+    // Chrome blocks unmuted autoplay until the user interacted with the page (DevTools evaluations don't count),
+    // so media starts muted and gets its sound with the first real key press
+    {
+        const mutedState = `({
+            broadcast: document.querySelector('#video video')?.muted,
+            avControl: document.querySelector('#autoplay-test video')?.muted,
+            activated: navigator.userActivation.hasBeenActive
+        })`;
+        const before = await evalIn(await appPage(), `(async () => {
+            const avObject = document.createElement('object');
+            avObject.id = 'autoplay-test';
+            avObject.type = 'video/mp4';
+            avObject.data = '${base}/autoplay-test.mp4';
+            document.body.appendChild(avObject);
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            avObject.play(1);
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            return ${mutedState};
+        })()`);
+        check('blocked autoplay falls back to muted playback (broadcast video and app-started video)',
+            before?.activated === false && before?.broadcast === true && before?.avControl === true, before);
+        const page = connect((await appPage()).webSocketDebuggerUrl);
+        for (const type of ['keyDown', 'keyUp']) {
+            await page.send('Input.dispatchKeyEvent', { type, key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65 });
+        }
+        const after = await page.eval(mutedState);
+        page.close();
+        check('first user key press unmutes the media', after?.activated === true && after?.broadcast === false && after?.avControl === false, after);
+    }
+
     {
         const uiFrameElement = await evalIn(await appPage(), `(() => {
             const frame = document.getElementById('tvi-hbbtv-viewer-ui');
