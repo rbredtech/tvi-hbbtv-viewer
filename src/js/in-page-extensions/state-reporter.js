@@ -27,6 +27,8 @@ export class StateReporterService {
     initialize() {
         this.startReportInterval();
         window.addEventListener("hashchange", () => this.reportLocation());
+        // the viewer UI loads after the app, so the location reported on start may have been sent before it listened
+        this.messageHandler.subscribe("uiReady", () => this.reportLocation());
     }
 
     startReportInterval() {

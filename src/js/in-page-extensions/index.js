@@ -1,8 +1,19 @@
 import { MessageHandler } from "../shared/message-handler";
+import { VIEWER_UI_FRAME_ID } from "../shared/viewer-ui";
 import { StateReporterService } from "./state-reporter";
 import {StreamEventHandler} from "./streamevent-handler"
 import {KeyEventHandler} from "./keyevent-handler"
-const messageHandler = new MessageHandler(window, window.parent);
+
+// the viewer UI iframe is added by the content script once the DOM is ready, so it is looked up on every message
+const viewerUi = {
+    postMessage(message, targetOrigin) {
+        const uiFrame = document.getElementById(VIEWER_UI_FRAME_ID);
+        if (uiFrame && uiFrame.contentWindow) {
+            uiFrame.contentWindow.postMessage(message, targetOrigin);
+        }
+    }
+};
+const messageHandler = new MessageHandler(window, viewerUi);
 const reporter = new StateReporterService(messageHandler);
 reporter.initialize();
 new StreamEventHandler(messageHandler);

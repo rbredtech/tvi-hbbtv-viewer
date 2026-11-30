@@ -24,7 +24,7 @@
       "resources": [
         "hbbtv_polyfill.js",
         "in-page-extensions.js",
-        "plugin-extensions.js",
+        "plugin.html",
         "TiresiasPCfont.ttf"
       ],
       "matches": ["<all_urls>"]

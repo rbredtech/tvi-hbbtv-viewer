@@ -7,7 +7,6 @@ const packageJson = require("./package.json");
 const fixedBundleNames = {
   hbbtv_polyfill: "hbbtv_polyfill.js",
   content_script: "content_script.js",
-  content_script_iframe: "content_script_iframe.js",
   in_page_extensions: "in-page-extensions.js",
   plugin_extensions: "plugin-extensions.js",
 };
@@ -22,7 +21,6 @@ module.exports = {
     options: path.join(__dirname, "src", "js", "options.js"),
     background: path.join(__dirname, "src", "js", "background.js"),
     content_script: path.join(__dirname, "src", "js", "content_script.js"),
-    content_script_iframe: path.join(__dirname, "src", "js", "content_script_iframe.js"),
     in_page_extensions: path.join(__dirname, "src", "js", "in-page-extensions", "index.js"),
     plugin_extensions: path.join(__dirname, "src", "js", "plugin-extensions", "index.js"),
   },
@@ -80,7 +78,7 @@ module.exports = {
     new HtmlWebpackPlugin({
       template: path.join(__dirname, "src", "plugin.html"),
       filename: "plugin.html",
-      chunks: ["content_script"],
+      chunks: ["plugin_extensions"],
     }),
     new HtmlWebpackPlugin({
       template: path.join(__dirname, "src", "options.html"),

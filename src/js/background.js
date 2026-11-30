@@ -8,8 +8,6 @@ var knownMimeTypes = {
     //'aitx': 'application/vnd.dvb.ait'
 };
 
-const PLUGIN_PAGE_URL = chrome.runtime.getURL('plugin.html');
-
 const defaultChannel = {
     "channelType": 0,
     "ccid": "ccid://1.0",
@@ -109,7 +107,8 @@ async function applyUserAgentRule(tabId, userAgent) {
             type: 'modifyHeaders',
             requestHeaders: [{ header: 'user-agent', operation: 'set', value: userAgent }]
         },
-        condition: { tabIds: [tabId] }
+        // without resourceTypes a rule skips main_frame, but the app is the tab's main document
+        condition: { tabIds: [tabId], resourceTypes: Object.values(chrome.declarativeNetRequest.ResourceType) }
     };
     await chrome.declarativeNetRequest.updateSessionRules({
         removeRuleIds: [tabId],
@@ -118,30 +117,6 @@ async function applyUserAgentRule(tabId, userAgent) {
 }
 
 const isHttpUrl = (url) => /^https?:\/\//i.test(url || '');
-
-/**
- * The app url is appended unencoded after "?", so the address bar shows it readably
- * and the plugin page can be reloaded or bookmarked without relying on session state.
- */
-async function navigateToPluginPage(tabId, appUrl) {
-    const url = `${PLUGIN_PAGE_URL}?${appUrl}`;
-    const withoutFragment = (u) => u.split('#')[0];
-    const tab = await chrome.tabs.get(tabId);
-    // a navigation that changes only the fragment stays in the same document, so the app would not reload
-    if (withoutFragment(tab.url || '') === withoutFragment(url)) {
-        if (tab.url !== url) {
-            await chrome.tabs.update(tabId, { url });
-        }
-        await chrome.tabs.reload(tabId);
-    } else {
-        await chrome.tabs.update(tabId, { url });
-    }
-}
-
-function getAppUrlFromTabUrl(tabUrl) {
-    const pluginPagePrefix = `${PLUGIN_PAGE_URL}?`;
-    return tabUrl.startsWith(pluginPagePrefix) ? tabUrl.slice(pluginPagePrefix.length) : tabUrl;
-}
 
 async function getPolyfillBaseConfig(tabId) {
     const [userAgent, channel, broadcastVideo] = await Promise.all([
@@ -158,7 +133,7 @@ async function getPolyfillBaseConfig(tabId) {
 }
 
 /**
- * Runs in the main world of the app iframe, before the polyfill and the app's own scripts.
+ * Runs in the main world of the app page, before the polyfill and the app's own scripts.
  */
 function setupPolyfillConfig(userAgent, currentChannel, broadcastVideoUrl, broadcastVideoIsDash) {
     if (userAgent) {
@@ -173,12 +148,13 @@ function setupPolyfillConfig(userAgent, currentChannel, broadcastVideoUrl, broad
 }
 
 /**
- * Inject channel config and user agent from plugin settings into the app iframe, then the content script loading the polyfill.
+ * Inject channel config and user agent from plugin settings into the app page, then the content script that loads
+ * the polyfill and adds the viewer UI. The app stays the tab's own page, so the address bar shows its real url.
  * The config is injected via the scripting API because MV3 blocks inline scripts added by content scripts.
  */
-async function injectIntoAppFrame(tabId, frameId) {
+async function injectIntoAppPage(tabId) {
     const config = await getPolyfillBaseConfig(tabId);
-    const target = { tabId, frameIds: [frameId] };
+    const target = { tabId, frameIds: [0] };
     await chrome.scripting.executeScript({
         target,
         world: 'MAIN',
@@ -188,30 +164,26 @@ async function injectIntoAppFrame(tabId, frameId) {
     });
     await chrome.scripting.executeScript({
         target,
-        files: ['content_script_iframe.js'],
+        files: ['content_script.js'],
         injectImmediately: true,
     });
 }
 
 /**
- * If url and tab indicate an hbbtv app inject content_script_iframe into the app iframe.
+ * If url and tab indicate an hbbtv app, inject the polyfill and viewer UI into the tab's page.
  */
 chrome.webNavigation.onCommitted.addListener(async (details) => {
+    if (details.frameId !== 0) {
+        return;
+    }
     const [knownUrl, popupState] = await Promise.all([
         getTabState('knownUrl', details.tabId),
         getTabState('popupState', details.tabId)
     ]);
-    if ((knownUrl && details.url.includes(knownUrl))
-        // Plugin has been enabled via popup -- make sure frameId === 0 as polyfill is sometimes loaded mutliple times for urls
-        // that shouldn't trigger onDOMContentLoaded.
-        || popupState && popupState.forcePlugin === true && details.frameId === 0
-    ) {
-        // inject content_script_iframe into iframe
-        if (details.parentFrameId === 0) { // inject into first level child frames
-            console.log("exec content script in iframe", details);
-            injectIntoAppFrame(details.tabId, details.frameId)
-                .catch((error) => console.error("injecting into iframe failed", details, error));
-        }
+    // knownUrl is set when an hbbtv content type was detected, forcePlugin by the popup for any page
+    if ((knownUrl && details.url.includes(knownUrl)) || popupState?.forcePlugin === true) {
+        injectIntoAppPage(details.tabId)
+            .catch((error) => console.error("injecting into app page failed", details, error));
         chrome.action.setIcon({ tabId: details.tabId, path: { 16: "icon-active-16.png", 32: "icon-active-32.png" } });
     }
 });
@@ -237,14 +209,10 @@ chrome.webRequest.onHeadersReceived.addListener((details) => {
     if (!isHbbTvResponse) {
         return;
     }
-    setTabState('knownUrl', details.tabId, url).then(() => {
-        // reload the tab with the plugin.html
-        if (details.parentFrameId === -1) {
-            return navigateToPluginPage(details.tabId, url);
-        }
-    }).catch((error) => console.error("handling hbbtv response failed", details, error));
+    setTabState('knownUrl', details.tabId, url)
+        .catch((error) => console.error("handling hbbtv response failed", details, error));
 },
-    { urls: ['<all_urls>'], types: ['main_frame', 'sub_frame'] },
+    { urls: ['<all_urls>'], types: ['main_frame'] },
     ['responseHeaders']
 );
 
@@ -256,28 +224,20 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 });
 
 /**
- * Handle a message from the plugin page or the popup.
+ * Handle a message from the viewer UI (plugin.html, framed in the app page) or the popup.
  * {msg: {tabId, type/topic, message}} - payload of the message, the tab of the requesting popup.
  * @returns the response to send back
  */
 async function handleMessage(msg, sender) {
-    // messages from content scripts
+    // messages from the viewer UI
     if (msg.type === "getPolyfillBaseConfig") {
         return getPolyfillBaseConfig(sender.tab.id);
     }
-    if (msg.type === "setLocation") {
-        // the plugin page registers the app url it is about to load in its iframe
-        if (!isHttpUrl(msg.url)) {
-            return { type: "error" };
-        }
-        await setTabState('knownUrl', sender.tab.id, msg.url);
-        return {};
-    }
     if (msg.type === "userAgent") {
-        // storing userAgent and reload the app page currently shown, which the plugin page keeps in its url
+        // storing userAgent and reload the app
         await setTabState('userAgent', sender.tab.id, msg.data.userAgent);
         await applyUserAgentRule(sender.tab.id, msg.data.userAgent);
-        await navigateToPluginPage(sender.tab.id, getAppUrlFromTabUrl(sender.tab.url));
+        await chrome.tabs.reload(sender.tab.id);
         return {};
     }
     if (msg.type === "broadcastVideoUrl") {
@@ -291,7 +251,7 @@ async function handleMessage(msg, sender) {
         } else {
             await chrome.storage.local.remove(BROADCAST_VIDEO_KEY);
         }
-        await navigateToPluginPage(sender.tab.id, getAppUrlFromTabUrl(sender.tab.url));
+        await chrome.tabs.reload(sender.tab.id);
         return {};
     }
     if (msg.type === "channelChange") {
@@ -303,20 +263,14 @@ async function handleMessage(msg, sender) {
     // messages from popup service
     // messages from popup won't contain sender.tab.id - popup will set msg.tabId
     if (msg.type === "setPopupState") {
-        // the popup state changed - store it and reload the tab
+        // the popup state changed - store it and reload the tab, which injects the plugin (or not) on commit
         const popupState = { ...(await getTabState('popupState', msg.tabId)), ...msg.message };
         await setTabState('popupState', msg.tabId, popupState);
-        if (msg.message.forcePlugin === true) {
-            const tab = await chrome.tabs.get(msg.tabId);
-            const appUrl = getAppUrlFromTabUrl(tab.url);
-            await setTabState('knownUrl', tab.id, appUrl);
-            await navigateToPluginPage(tab.id, appUrl);
-        }
-        // restore url
-        else if (msg.message.forcePlugin === false) {
-            const url = await getTabState('knownUrl', msg.tabId);
+        if (msg.message.forcePlugin === false) {
             await removeTabState('knownUrl', msg.tabId);
-            await chrome.tabs.update(msg.tabId, { url });
+        }
+        if (typeof msg.message.forcePlugin === 'boolean') {
+            await chrome.tabs.reload(msg.tabId);
         }
         return {};
     }

@@ -8,8 +8,7 @@ import { PC_KEYCODES } from "../shared/pc-keycodes.js";
  * Dispatch keyevents on iframe on button clicks.
  */
 export class RemoteControl {
-    constructor(node, messageHandler, iframe) {
-        this.iframe = iframe;
+    constructor(node, messageHandler) {
         node.insertAdjacentHTML("beforeend", remoteTemplate); // insert template into page
         this.controlButtons = undefined;
         this.messageHandler = messageHandler;
@@ -40,7 +39,8 @@ export class RemoteControl {
             numeric: document.querySelectorAll(".numeric"),
         };
         document.getElementById("power-button").onclick = () => {
-            document.location.reload();
+            // this page is only the UI iframe, the app page around it has to reload
+            this.messageHandler.sendMessage({ topic: "reloadApp" });
         };
     }
 

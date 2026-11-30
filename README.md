@@ -4,15 +4,15 @@ A Chrome extension for developing and testing HbbTV apps in a desktop browser. W
 
 ## Features
 
-- **Automatic detection** of HbbTV apps by content type (`application/vnd.hbbtv.xhtml+xml`, `application/ce-html+xml`, `application/vnd.ohtv`, `text/X-arib-bml`) or the `atsc-http-attributes` header. Detected apps open in the viewer instead of being downloaded.
+- **Automatic detection** of HbbTV apps by content type (`application/vnd.hbbtv.xhtml+xml`, `application/ce-html+xml`, `application/vnd.ohtv`, `text/X-arib-bml`) or the `atsc-http-attributes` header. Detected apps open in the tab at their own URL instead of being downloaded, with the viewer UI added around them.
 - **HbbTV polyfill** injected into the app: `oipfObjectFactory`, the `application/oipfApplicationManager` object with keysets, `video/broadcast` with a channel config, and A/V control objects for MP4, MP3 and MPEG-DASH (played via [dash.js](https://github.com/Dash-Industry-Forum/dash.js)).
 - **Virtual remote control** whose buttons light up according to the keyset the app has registered, plus keyboard shortcuts for every remote key.
 - **Channel list** to switch the simulated broadcast channel and load that channel's app.
 - **User agent override** per tab, applied to both the HTTP requests and `navigator.userAgent`.
 - **Custom broadcast video**: any MP4 or MPEG-DASH stream URL can replace the default video behind `video/broadcast`.
 - **Stream events** sent to the app from a form in the viewer.
-- **Address bar follows the app**, so reloading or bookmarking returns to the page the app currently shows.
-- **Enforce plugin**: a toggle in the toolbar popup opens any page in the viewer, even one not served as HbbTV.
+- **Real URL in the address bar**: the app is the tab's own page, so reloading and bookmarking work as with any page.
+- **Enforce plugin**: a toggle in the toolbar popup adds the polyfill and viewer UI to any page, even one not served as HbbTV.
 - **Tiresias** font for apps that expect the HbbTV system font, using the freely licensed Tiresias PC font.
 
 The toolbar icon turns blue when the current tab runs an HbbTV app and stays grey otherwise.
@@ -30,7 +30,7 @@ Then open `chrome://extensions`, enable **Developer mode**, click **Load unpacke
 
 ## Usage
 
-Open the URL of an HbbTV app. If the server sends an HbbTV content type, the tab switches to the viewer, and the address bar shows `chrome-extension://…/plugin.html?<app url>`. If the app is served as plain HTML, open it, click the toolbar icon and switch on **Enforce plugin**.
+Open the URL of an HbbTV app. If the server sends an HbbTV content type, the app loads with the polyfill, and the remote control and bottom panel appear to the right of and below its 1280×720 area. Like on a TV, nothing of the app is shown outside that area. If the app is served as plain HTML, open it, click the toolbar icon and switch on **Enforce plugin**.
 
 Click into the app area to give it keyboard focus. The keyboard maps to remote control keys as follows:
 
@@ -46,7 +46,7 @@ Click into the app area to give it keyboard focus. The keyboard maps to remote c
 | `` ` `` on US layouts, `Ö` on German layouts | Fast forward |
 | F5 | Reload the app |
 
-The power button on the virtual remote reloads the viewer. To change the user agent, edit it in the bottom panel and click **save**. The app reloads with the new user agent, which applies only to that tab.
+The power button on the virtual remote reloads the app. To change the user agent, edit it in the bottom panel and click **save**. The app reloads with the new user agent, which applies only to that tab.
 
 To use your own broadcast video, enter an MP4 or DASH URL under **Broadcast video** in the bottom panel and click **save**. The app reloads with that video. A URL is treated as DASH if its path ends in `.mpd` or the server responds with a DASH content type (`application/dash+xml`), which is checked once when saving. The URL applies to all tabs and is remembered across browser restarts. Clear the field and save to return to the default video.
 
@@ -67,12 +67,11 @@ Source layout under `src/js`:
 
 | Path | Runs in | Purpose |
 | --- | --- | --- |
-| `background.js` | Service worker | Detection, redirect to the viewer, per-tab state, user agent rules |
-| `content_script.js` | Viewer page (`plugin.html`) | Loads the app in an iframe and keeps the address bar in sync |
-| `content_script_iframe.js` | App iframe | Injects the polyfill and in-page extensions |
-| `hbbtv-polyfill/` | App iframe | OIPF objects, key events, video handling |
-| `in-page-extensions/` | App iframe | Reports keysets and location to the viewer, receives stream and key events |
-| `plugin-extensions/` | Viewer page | Bottom panel, remote control, channel list |
+| `background.js` | Service worker | Detection, injection into the app page, per-tab state, user agent rules |
+| `content_script.js` | App page | Injects the polyfill and in-page extensions, adds the viewer UI iframe behind the app |
+| `hbbtv-polyfill/` | App page | OIPF objects, key events, video handling |
+| `in-page-extensions/` | App page | Reports keysets and location to the viewer UI, receives stream and key events |
+| `plugin-extensions/` | Viewer UI (`plugin.html`, transparent iframe in the app page) | Bottom panel, remote control, channel list |
 | `popup.js`, `popup/` | Toolbar popup | Enforce-plugin toggle |
 
 ## Credits

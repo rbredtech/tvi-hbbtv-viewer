@@ -108,8 +108,10 @@ async function devtoolsPort() {
 let port;
 const targets = async () => (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
 const isExtensionWorker = (t) => t.type === 'service_worker' && t.url.endsWith('/background.bundle.js');
-const isPluginPage = (t) => t.type === 'page' && t.url.includes('/plugin.html?');
-const findAppFrame = (list) => list.find((t) => t.type === 'iframe' && t.url.startsWith(`${base}/app.xhtml`));
+// the viewer UI is an extension page framed inside the app page
+const isUiFrame = (t) => t.type === 'iframe' && t.url.startsWith('chrome-extension://') && t.url.endsWith('/plugin.html');
+const tabById = (list, targetId) => list.find((t) => t.id === targetId);
+const uiFrameOf = (list, tabTargetId) => list.find((t) => isUiFrame(t) && t.parentId === tabTargetId);
 
 function connect(wsUrl) {
     const ws = new WebSocket(wsUrl);
@@ -149,6 +151,14 @@ async function evalIn(target, expression) {
     }
 }
 
+// for actions that reload the tab: the evaluation may never answer, so don't wait for it
+async function fireIn(target, expression, settleMs) {
+    const session = connect(target.webSocketDebuggerUrl);
+    session.eval(expression);
+    await sleep(settleMs);
+    session.close();
+}
+
 const results = [];
 const check = (name, ok, detail) => results.push({ name, ok: !!ok, detail });
 
@@ -167,48 +177,85 @@ try {
     const browserWs = (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()).webSocketDebuggerUrl;
     const browser = connect(browserWs);
 
-    // query string with "&" and a fragment: both must survive the round trip through the plugin page url
     const appUrl = `${base}/app.xhtml?a=1&b=two#frag`;
-    await browser.send('Target.createTarget', { url: appUrl });
+    const appTab = (await browser.send('Target.createTarget', { url: appUrl })).result.targetId;
     await sleep(4000);
+    const appPage = () => targets().then((l) => tabById(l, appTab));
+    const appUi = () => targets().then((l) => uiFrameOf(l, appTab));
 
     list = await targets();
-    const pluginPage = list.find(isPluginPage);
-    check('hbbtv content-type redirected tab to plugin.html', pluginPage, list.map((t) => `${t.type} ${t.url}`));
-    const pageTitle = pluginPage && await evalIn(pluginPage, 'document.title');
-    check('address bar and title show the app url', pluginPage?.url.endsWith(`/plugin.html?${appUrl}`) && pageTitle === appUrl, { url: pluginPage?.url, pageTitle });
+    check('hbbtv app opens in the tab at its own url', tabById(list, appTab)?.url === appUrl, list.map((t) => `${t.type} ${t.url}`));
 
-    const frame = findAppFrame(list);
-    check('app loaded in iframe', frame?.url === appUrl, frame?.url);
-
-    if (pluginPage) {
-        const ui = await evalIn(pluginPage, `({
-            bottomUi: !!document.getElementById('hbbtv-extension-bottom-ui'),
-            remote: !!document.getElementById('power-button'),
-            channels: document.querySelectorAll('.channel-list-item').length,
-            location: document.getElementById('text-location')?.textContent
-        })`);
-        check('plugin page UI rendered (bottom ui, remote, channel list)', ui?.bottomUi && ui?.remote && ui?.channels > 0, ui);
-        check('in-page extension reports iframe location to plugin page', ui?.location?.includes('/app.xhtml'), ui?.location);
-    }
-
-    if (frame) {
+    {
         await sleep(500);
-        const state = await evalIn(frame, `({
+        const state = await evalIn(await appPage(), `({
             contentType: document.contentType,
             oipfObjectFactory: typeof window.oipfObjectFactory,
             ns: typeof window.HBBTV_POLYFILL_NS,
             appMgrOwnerApp: typeof document.getElementById('appmgr').getOwnerApplication,
             videoBroadcast: typeof document.getElementById('video').getChannelConfig
         })`);
-        check('iframe rendered as xhtml (content-type rewritten)', state?.contentType === 'application/xhtml+xml', state?.contentType);
-        check('hbbtv polyfill active in iframe', state?.oipfObjectFactory === 'object' && state?.ns === 'object' && state?.appMgrOwnerApp === 'function', state);
+        check('app rendered as xhtml (content-type rewritten)', state?.contentType === 'application/xhtml+xml', state?.contentType);
+        check('hbbtv polyfill active in the app page', state?.oipfObjectFactory === 'object' && state?.ns === 'object' && state?.appMgrOwnerApp === 'function', state);
         check('video/broadcast object polyfilled', state?.videoBroadcast === 'function', state?.videoBroadcast);
+    }
 
+    {
+        const uiFrameElement = await evalIn(await appPage(), `(() => {
+            const frame = document.getElementById('tvi-hbbtv-viewer-ui');
+            return frame && { inHtml: frame.parentNode === document.documentElement, zIndex: getComputedStyle(frame).zIndex, src: frame.src,
+                bodyClip: getComputedStyle(document.body).clipPath };
+        })()`);
+        check('viewer UI iframe added to <html> behind the app, app clipped to its 1280x720 body',
+            uiFrameElement?.inHtml && uiFrameElement.zIndex === '-1' && uiFrameElement.src.endsWith('/plugin.html') && uiFrameElement.bodyClip === 'inset(0px)', uiFrameElement);
+        const ui = await evalIn(await appUi(), `({
+            bottomUi: !!document.getElementById('hbbtv-extension-bottom-ui'),
+            remote: !!document.getElementById('power-button'),
+            channels: document.querySelectorAll('.channel-list-item').length,
+            location: document.getElementById('text-location')?.textContent,
+            background: getComputedStyle(document.body).backgroundColor
+        })`);
+        check('viewer UI rendered with a transparent background (bottom ui, remote, channel list)',
+            ui?.bottomUi && ui?.remote && ui?.channels > 0 && ui?.background === 'rgba(0, 0, 0, 0)', ui);
+        check('in-page extension reports the app location to the viewer UI', ui?.location?.includes('/app.xhtml'), ui?.location);
+    }
+
+    // remote control: the app registers the navigation keyset, the OK button lights up and its click reaches the app as a key event
+    {
+        await evalIn(await appPage(), `(() => {
+            window.receivedKeys = [];
+            document.addEventListener('keydown', (event) => window.receivedKeys.push(event.keyCode));
+            document.getElementById('appmgr').getOwnerApplication(document).privateData.keyset.setValue(0x10);
+        })()`);
+        await sleep(500);
+        const okButton = await evalIn(await appUi(), `(() => {
+            const button = document.querySelector('#remote .navigation.ok');
+            const enabled = button && !button.classList.contains('inactive');
+            button && button.click();
+            return enabled;
+        })()`);
+        await sleep(300);
+        const receivedKeys = await evalIn(await appPage(), 'window.receivedKeys');
+        check('remote control button enabled by the app keyset sends its key to the app', okButton === true && receivedKeys?.includes(13), { okButton, receivedKeys });
+    }
+
+    // the channel list overlaps the app area, so the UI iframe moves in front of the app while it is open
+    {
+        const zIndex = async () => evalIn(await appPage(), `getComputedStyle(document.getElementById('tvi-hbbtv-viewer-ui')).zIndex`);
+        await evalIn(await appUi(), `document.getElementById('channel-list-button').click()`);
+        await sleep(300);
+        const open = await zIndex();
+        await evalIn(await appUi(), `document.getElementById('channel-list-button').click()`);
+        await sleep(300);
+        const closed = await zIndex();
+        check('channel list brings the viewer UI in front of the app and back', open === '2147483647' && closed === '-1', { open, closed });
+    }
+
+    {
         // a DASH manifest must be loaded by dash.js (fetch, dest "empty"), never by the video element itself (dest "video"),
         // also when the app changes the data url of an existing DASH object
         const before = requests.length;
-        await evalIn(frame, `(async () => {
+        await evalIn(await appPage(), `(async () => {
             const dashObject = document.createElement('object');
             dashObject.type = 'application/dash+xml';
             dashObject.data = '${base}/first.mpd';
@@ -229,30 +276,29 @@ try {
         }
     }
 
-    // user agent override, sent from the plugin page like the bottom UI "save" button does
+    // user agent override, sent from the viewer UI like its "save" button does
     const testUa = 'HbbTV/1.5.1 (+DRM; TVI; E2E; 1.0; 1.0;) CE-HTML/1.0';
     {
-        const pluginTab = (await targets()).find(isPluginPage);
-        const page = connect(pluginTab.webSocketDebuggerUrl);
         const before = requests.length;
-        // the tab reloads, so the response to this message never arrives
-        page.eval(`chrome.runtime.sendMessage({ type: 'userAgent', data: { userAgent: ${JSON.stringify(testUa)} } })`);
-        await sleep(4000);
-        page.close();
+        await fireIn(await appUi(), `chrome.runtime.sendMessage({ type: 'userAgent', data: { userAgent: ${JSON.stringify(testUa)} } })`, 4000);
         const after = requests.slice(before);
         check('user agent header overridden for app requests', after.length > 0 && after.every((r) => r.ua === testUa), after);
-        const reloadedFrame = findAppFrame(await targets());
-        const ua = reloadedFrame && await evalIn(reloadedFrame, 'navigator.userAgent');
-        check('navigator.userAgent overridden in iframe', ua === testUa, ua);
+        const page = await appPage();
+        const ua = await evalIn(page, 'navigator.userAgent');
+        check('navigator.userAgent overridden in the app page', ua === testUa && page?.url === appUrl, { ua, url: page?.url });
     }
 
     // non-hbbtv pages must be left alone
     const beforePlain = requests.length;
     const plainTarget = (await browser.send('Target.createTarget', { url: `${base}/plain.html` })).result.targetId;
     await sleep(2000);
-    const plainTab = (await targets()).find((t) => t.id === plainTarget);
-    check('plain html page not redirected', plainTab?.url === `${base}/plain.html`, plainTab?.url);
-    check('plain page keeps default user agent', requests.slice(beforePlain).every((r) => !r.ua.includes('HbbTV')), requests.slice(beforePlain));
+    {
+        list = await targets();
+        const plainTab = tabById(list, plainTarget);
+        const touched = plainTab && await evalIn(plainTab, `({ oipf: typeof window.oipfObjectFactory, ui: !!document.getElementById('tvi-hbbtv-viewer-ui') })`);
+        check('plain html page left alone (no polyfill, no viewer UI)', plainTab?.url === `${base}/plain.html` && touched?.oipf === 'undefined' && touched?.ui === false, { url: plainTab?.url, touched });
+        check('plain page keeps default user agent', requests.slice(beforePlain).every((r) => !r.ua.includes('HbbTV')), requests.slice(beforePlain));
+    }
 
     {
         const worker = (await targets()).find(isExtensionWorker);
@@ -267,10 +313,9 @@ try {
         check('per-tab user agent session rule present', Array.isArray(rules) && rules.length === 1, rules);
     }
 
-    // stop the service worker, then reload the plugin tab: state must come back from storage.session
+    // stop the service worker, then reload the app tab: state must come back from storage.session
     {
-        const pluginTab = (await targets()).find(isPluginPage);
-        const page = connect(pluginTab.webSocketDebuggerUrl);
+        const page = connect((await appPage()).webSocketDebuggerUrl);
         await page.send('ServiceWorker.enable');
         await page.send('ServiceWorker.stopAllWorkers');
         await sleep(1000);
@@ -279,111 +324,83 @@ try {
         await page.send('Page.reload');
         await sleep(3000);
         page.close();
-        const reloadedFrame = findAppFrame(await targets());
-        const state = reloadedFrame && await evalIn(reloadedFrame, '({ ua: navigator.userAgent, oipf: typeof window.oipfObjectFactory })');
-        check('after service worker stop: app reloaded with polyfill and user agent',
-            workerStopped && state?.oipf === 'object' && state?.ua === testUa && requests.slice(before).every((r) => r.ua === testUa),
+        const state = await evalIn(await appPage(), `({ ua: navigator.userAgent, oipf: typeof window.oipfObjectFactory, ui: !!document.getElementById('tvi-hbbtv-viewer-ui') })`);
+        check('after service worker stop: app reloaded with polyfill, viewer UI and user agent',
+            workerStopped && state?.oipf === 'object' && state?.ui && state?.ua === testUa && requests.slice(before).every((r) => r.ua === testUa),
             { workerStopped, state, requests: requests.slice(before) });
     }
 
-    // simulated browser restart: session state wiped, a reload must restore the app from the url alone
+    // simulated browser restart: session state wiped, a reload detects the app again from its content type
     {
-        list = await targets();
-        await evalIn(list.find(isExtensionWorker), 'chrome.storage.session.clear()');
-        const page = connect(list.find(isPluginPage).webSocketDebuggerUrl);
+        await evalIn((await targets()).find(isExtensionWorker), 'chrome.storage.session.clear()');
+        const page = connect((await appPage()).webSocketDebuggerUrl);
         await page.send('Page.reload');
         await sleep(3000);
         page.close();
-        const reloadedFrame = findAppFrame(await targets());
-        const oipf = reloadedFrame && await evalIn(reloadedFrame, 'typeof window.oipfObjectFactory');
-        check('reload with empty session state: app and polyfill restored from url', reloadedFrame?.url === appUrl && oipf === 'object', { frame: reloadedFrame?.url, oipf });
+        const reloaded = await appPage();
+        const oipf = await evalIn(reloaded, 'typeof window.oipfObjectFactory');
+        check('reload with empty session state: app and polyfill restored', reloaded?.url === appUrl && oipf === 'object', { url: reloaded?.url, oipf });
     }
 
     // popup "enforce plugin" toggle on a non-hbbtv page, then switch it off again
     {
-        const pluginTab = (await targets()).find(isPluginPage);
-        const page = connect(pluginTab.webSocketDebuggerUrl);
-        const plainTabId = await page.eval(`chrome.tabs.query({}).then((tabs) => tabs.find((t) => t.url === ${JSON.stringify(`${base}/plain.html`)}).id)`);
-        await page.eval(`chrome.runtime.sendMessage({ type: 'setPopupState', tabId: ${plainTabId}, message: { forcePlugin: true } })`);
+        const ui = connect((await appUi()).webSocketDebuggerUrl);
+        const plainTabId = await ui.eval(`chrome.tabs.query({}).then((tabs) => tabs.find((t) => t.url === ${JSON.stringify(`${base}/plain.html`)}).id)`);
+        await ui.eval(`chrome.runtime.sendMessage({ type: 'setPopupState', tabId: ${plainTabId}, message: { forcePlugin: true } })`);
         await sleep(2500);
         list = await targets();
-        const forced = list.find((t) => t.id === plainTarget);
-        const forcedFrame = list.find((t) => t.type === 'iframe' && t.url === `${base}/plain.html`);
-        const oipf = forcedFrame && await evalIn(forcedFrame, 'typeof window.oipfObjectFactory');
-        const popupState = await page.eval(`chrome.runtime.sendMessage({ type: 'getPopupState', tabId: ${plainTabId} })`);
-        check('popup force plugin: tab shows plugin.html with polyfilled iframe',
-            forced?.url.endsWith(`/plugin.html?${base}/plain.html`) && oipf === 'object' && popupState?.forcePlugin === true,
-            { url: forced?.url, oipf, popupState });
-        await page.eval(`chrome.runtime.sendMessage({ type: 'setPopupState', tabId: ${plainTabId}, message: { forcePlugin: false } })`);
+        const forced = tabById(list, plainTarget);
+        const forcedState = forced && await evalIn(forced, `({ oipf: typeof window.oipfObjectFactory, ui: !!document.getElementById('tvi-hbbtv-viewer-ui') })`);
+        const popupState = await ui.eval(`chrome.runtime.sendMessage({ type: 'getPopupState', tabId: ${plainTabId} })`);
+        check('popup force plugin: page keeps its url and gets polyfill and viewer UI',
+            forced?.url === `${base}/plain.html` && forcedState?.oipf === 'object' && forcedState?.ui && uiFrameOf(list, plainTarget) && popupState?.forcePlugin === true,
+            { url: forced?.url, forcedState, popupState });
+        await ui.eval(`chrome.runtime.sendMessage({ type: 'setPopupState', tabId: ${plainTabId}, message: { forcePlugin: false } })`);
         await sleep(2000);
-        page.close();
-        const restored = (await targets()).find((t) => t.id === plainTarget);
-        check('popup force plugin off: original url restored', restored?.url === `${base}/plain.html`, restored?.url);
+        ui.close();
+        const restored = tabById(await targets(), plainTarget);
+        const restoredState = restored && await evalIn(restored, `({ oipf: typeof window.oipfObjectFactory, ui: !!document.getElementById('tvi-hbbtv-viewer-ui') })`);
+        check('popup force plugin off: page reloaded without polyfill and viewer UI',
+            restored?.url === `${base}/plain.html` && restoredState?.oipf === 'undefined' && restoredState?.ui === false, { url: restored?.url, restoredState });
     }
 
-    // navigation inside the app iframe: the address bar follows it, a reload or user agent change stays on the current page
+    // navigation inside the app: the tab shows the new page with polyfill and UI, reload and user agent change stay on it
     {
         const page2Url = `${base}/app2.xhtml?page=2`;
-        const findPage2Frame = (targetList) => targetList.find((t) => t.type === 'iframe' && t.url.startsWith(page2Url));
-        const pluginPageState = async () => {
-            const pluginTab = (await targets()).find(isPluginPage);
-            return { url: pluginTab?.url, title: pluginTab && await evalIn(pluginTab, 'document.title') };
-        };
-
-        await evalIn(findAppFrame(await targets()), `setTimeout(() => { location.href = ${JSON.stringify(page2Url)}; }, 0)`);
-        await sleep(2000);
-        const afterNavigation = await pluginPageState();
-        check('address bar follows navigation inside the app iframe',
-            afterNavigation.url?.endsWith(`/plugin.html?${page2Url}`) && afterNavigation.title === page2Url, afterNavigation);
-
-        const routeUrl = `${page2Url}#route`;
-        await evalIn(findPage2Frame(await targets()), `location.hash = 'route'`);
-        await sleep(500);
-        const afterHashChange = await pluginPageState();
-        check('address bar follows hash changes inside the app iframe',
-            afterHashChange.url?.endsWith(`/plugin.html?${routeUrl}`) && afterHashChange.title === routeUrl, afterHashChange);
-
-        const page = connect((await targets()).find(isPluginPage).webSocketDebuggerUrl);
-        await page.send('Page.reload');
+        await evalIn(await appPage(), `setTimeout(() => { location.href = ${JSON.stringify(page2Url)}; }, 0)`);
         await sleep(3000);
-        page.close();
-        const reloadedFrame = findPage2Frame(await targets());
-        const oipf = reloadedFrame && await evalIn(reloadedFrame, 'typeof window.oipfObjectFactory');
-        check('reload returns to the page shown in the app iframe', reloadedFrame?.url === routeUrl && oipf === 'object', { frame: reloadedFrame?.url, oipf });
+        const page = await appPage();
+        const state = await evalIn(page, `({ oipf: typeof window.oipfObjectFactory, ui: !!document.getElementById('tvi-hbbtv-viewer-ui') })`);
+        const location = await evalIn(await appUi(), `document.getElementById('text-location')?.textContent`);
+        check('navigation inside the app: tab shows the new url with polyfill and viewer UI',
+            page?.url === page2Url && state?.oipf === 'object' && state?.ui && location === page2Url, { url: page?.url, state, location });
 
-        const uaPage = connect((await targets()).find(isPluginPage).webSocketDebuggerUrl);
-        // the tab reloads, so the response to this message never arrives
-        uaPage.eval(`chrome.runtime.sendMessage({ type: 'userAgent', data: { userAgent: ${JSON.stringify(testUa)} } })`);
-        await sleep(3000);
-        uaPage.close();
-        const frameAfterUa = findPage2Frame(await targets());
-        check('user agent change reloads the page shown in the app iframe', frameAfterUa?.url === routeUrl, frameAfterUa?.url);
+        const before = requests.length;
+        await fireIn(await appUi(), `document.getElementById('power-button').click()`, 3000);
+        const reloadRequests = requests.slice(before).filter((r) => r.url.startsWith('/app2.xhtml'));
+        check('power button reloads the app', reloadRequests.length > 0 && (await appPage())?.url === page2Url, { reloadRequests, url: (await appPage())?.url });
+
+        await fireIn(await appUi(), `chrome.runtime.sendMessage({ type: 'userAgent', data: { userAgent: ${JSON.stringify(testUa)} } })`, 3000);
+        const afterUa = await appPage();
+        const oipf = await evalIn(afterUa, 'typeof window.oipfObjectFactory');
+        check('user agent change reloads the current app page', afterUa?.url === page2Url && oipf === 'object', { url: afterUa?.url, oipf });
     }
 
     // broadcast video url from the bottom panel: saved with its button, reloads the app, applies to all tabs, empty restores the default
     {
-        const findViewerAppFrame = (targetList) => targetList.find((t) => t.type === 'iframe' && t.url.startsWith(`${base}/app`));
-        const broadcastVideoSrc = async (frame) => frame && evalIn(frame, `document.querySelector('#video video')?.src`);
-        const saveInPanel = async (url) => {
-            const page = connect((await targets()).find(isPluginPage).webSocketDebuggerUrl);
-            // the tab reloads, so the click's evaluation may never answer
-            page.eval(`document.getElementById('input-broadcastvideo').value = ${JSON.stringify(url)};
-                document.getElementById('input-broadcastvideo-save').click();`);
-            await sleep(3000);
-            page.close();
-        };
+        const broadcastVideoSrc = async (page) => page && evalIn(page, `document.querySelector('#video video')?.src`);
+        const saveInPanel = async (url) => fireIn(await appUi(), `document.getElementById('input-broadcastvideo').value = ${JSON.stringify(url)};
+            document.getElementById('input-broadcastvideo-save').click();`, 3000);
 
         const mp4Url = `${base}/broadcast.mp4`;
         await saveInPanel(mp4Url);
-        let list = await targets();
-        const srcAfterSave = await broadcastVideoSrc(findViewerAppFrame(list));
-        const panelValue = await evalIn(list.find(isPluginPage), `document.getElementById('input-broadcastvideo').value`);
+        const srcAfterSave = await broadcastVideoSrc(await appPage());
+        const panelValue = await evalIn(await appUi(), `document.getElementById('input-broadcastvideo').value`);
         check('broadcast video url saved in panel replaces the video after reload', srcAfterSave === mp4Url && panelValue === mp4Url, { srcAfterSave, panelValue });
 
         const otherTab = (await browser.send('Target.createTarget', { url: `${base}/app.xhtml?other=tab` })).result.targetId;
         await sleep(3000);
-        const otherFrame = (await targets()).find((t) => t.type === 'iframe' && t.url === `${base}/app.xhtml?other=tab`);
-        const otherSrc = await broadcastVideoSrc(otherFrame);
+        const otherSrc = await broadcastVideoSrc(tabById(await targets(), otherTab));
         check('broadcast video url applies to other tabs', otherSrc === mp4Url, otherSrc);
         await browser.send('Target.closeTarget', { targetId: otherTab });
 
@@ -404,19 +421,16 @@ try {
 
         const videoApiUrl = `${base}/api/video?id=1`;
         await saveInPanel(videoApiUrl);
-        const videoApiSrc = await broadcastVideoSrc(findViewerAppFrame(await targets()));
+        const videoApiSrc = await broadcastVideoSrc(await appPage());
         check('broadcast video url with a video content type is played natively', videoApiSrc === videoApiUrl, videoApiSrc);
 
-        const page = connect((await targets()).find(isPluginPage).webSocketDebuggerUrl);
-        const rejected = await page.eval(`chrome.runtime.sendMessage({ type: 'broadcastVideoUrl', data: { url: 'javascript:alert(1)' } })`);
-        page.close();
-        const worker = (await targets()).find(isExtensionWorker);
-        const stored = await evalIn(worker, `chrome.storage.local.get('broadcastVideo')`);
+        const rejected = await evalIn(await appUi(), `chrome.runtime.sendMessage({ type: 'broadcastVideoUrl', data: { url: 'javascript:alert(1)' } })`);
+        const stored = await evalIn((await targets()).find(isExtensionWorker), `chrome.storage.local.get('broadcastVideo')`);
         check('invalid broadcast video url rejected',
             rejected?.type === 'error' && stored?.broadcastVideo?.url === videoApiUrl && stored?.broadcastVideo?.isDash === false, { rejected, stored });
 
         await saveInPanel('');
-        const defaultSrc = await broadcastVideoSrc(findViewerAppFrame(await targets()));
+        const defaultSrc = await broadcastVideoSrc(await appPage());
         const storedAfterClear = await evalIn((await targets()).find(isExtensionWorker), `chrome.storage.local.get(null)`);
         check('empty broadcast video url restores the default video',
             defaultSrc?.startsWith('https://videos.pexels.com/') && !('broadcastVideo' in (storedAfterClear || {})), { defaultSrc, storedAfterClear });
@@ -424,8 +438,7 @@ try {
 
     // closing a tab cleans up its state and user agent rule
     {
-        const pluginTab = (await targets()).find(isPluginPage);
-        await browser.send('Target.closeTarget', { targetId: pluginTab.id });
+        await browser.send('Target.closeTarget', { targetId: appTab });
         await sleep(1000);
         const worker = (await targets()).find(isExtensionWorker);
         const rules = await evalIn(worker, 'chrome.declarativeNetRequest.getSessionRules()');

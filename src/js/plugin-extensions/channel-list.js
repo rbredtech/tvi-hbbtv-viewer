@@ -91,11 +91,14 @@ export class ChannelList {
   showView() {
     this.elem.style.opacity = 0.8;
     this.elem.style.visibility = "visible";
+    // the list overlaps the app area, the UI iframe has to move in front of the app
+    this.messageHandler.sendMessage({ topic: "uiOverlay", data: { visible: true } });
   }
 
   hideView() {
     this.elem.style.opacity = 0;
     this.elem.style.visibility = "hidden";
+    this.messageHandler.sendMessage({ topic: "uiOverlay", data: { visible: false } });
   }
 
   toggleView() {
