@@ -4,7 +4,7 @@
   "description": "Polyfill to add basic HbbTV functionality to a browser.",
   "scripts": {
     "build": "webpack --config webpack.config.js",
-    "test": "npm run build && node test/e2e.mjs"
+    "test": "yarn build && node test/e2e.mjs"
   },
   "devDependencies": {
     "copy-webpack-plugin": "^14.0.0",

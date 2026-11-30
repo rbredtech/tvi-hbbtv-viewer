@@ -1,5 +1,5 @@
 // End-to-end test of the built extension in a real, headless Chrome.
-// Usage: npm test   (builds first; Chrome binary can be overridden with CHROME_PATH)
+// Usage: yarn test   (builds first; Chrome binary can be overridden with CHROME_PATH)
 // Serves a fake HbbTV app locally and drives Chrome via the DevTools protocol, no extra dependencies.
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -14,7 +14,7 @@ const chromeBin = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Co
 const EXTENSION_WARMUP_MS = 1500;
 
 if (!fs.existsSync(path.join(buildDir, 'manifest.json'))) {
-    console.error(`no build found in ${buildDir}, run "npm run build" first`);
+    console.error(`no build found in ${buildDir}, run "yarn build" first`);
     process.exit(1);
 }
 if (!fs.existsSync(chromeBin)) {

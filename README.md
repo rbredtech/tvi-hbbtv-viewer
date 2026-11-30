@@ -9,8 +9,8 @@ The ultimate goal of this project is to provide a "perfect" environment to run H
 ## Getting Started
 Build the package. 
 ```bash
-npm i
-npm run build
+yarn
+yarn build
 ```
 The resulting "build" folder is the full package and can be installed as an extension 
 in Chrome through "developer mode".
