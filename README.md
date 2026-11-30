@@ -46,7 +46,7 @@ Click into the app area to give it keyboard focus. The keyboard maps to remote c
 | `` ` `` on US layouts, `Ö` on German layouts | Fast forward |
 | F5 | Reload the app |
 
-The power button on the virtual remote reloads the app. To change the user agent, edit it in the bottom panel and click **save**. The app reloads with the new user agent, which applies only to that tab. Saving an empty field returns to the default, `HbbTV/1.2.1 (+DRM;Samsung;SmartTV2015;T-HKM6DEUC-1490.3;;) HbbTVEmulator`. When the tab leaves the app for a regular page, that page gets the browser's normal user agent again.
+The power button on the virtual remote reloads the app. To change the user agent, edit it in the bottom panel and click **save**. The app reloads with the new user agent, which applies only to that tab. Saving an empty field returns to the default, `HbbTV/1.2.1 (+DRM;Samsung;SmartTV2015;T-HKM6DEUC-1490.3;;) HbbTVEmulator`. When the tab leaves the app for a regular page, that page gets the browser's normal user agent again. The very first request of a newly opened app still carries the browser's own user agent, because the app is only recognized by its response; if a server picks its content by user agent, reload once.
 
 To use your own broadcast video, enter an MP4 or DASH URL under **Broadcast video** in the bottom panel and click **save**. The app reloads with that video. A URL is treated as DASH if its path ends in `.mpd` or the server responds with a DASH content type (`application/dash+xml`), which is checked once when saving. The URL applies to all tabs and is remembered across browser restarts. Clear the field and save to return to the default video.
 
