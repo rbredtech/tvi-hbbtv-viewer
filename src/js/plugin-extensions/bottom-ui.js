@@ -30,11 +30,19 @@ export class BottomUi {
                 this.saveBroadcastVideo();
             })
         }
+        // the save buttons stay disabled until the current values are shown, saving an unfilled field would reset it
+        const saveButtons = [saveUAButton, saveBroadcastVideoButton].filter(Boolean);
+        saveButtons.forEach((button) => { button.disabled = true; });
         // get config and set user agent and broadcast video in ui
         this._sendMessageToBackgroundScript({type: "getPolyfillBaseConfig"}, (data) => {
+            if (!data || data.type === "error") {
+                console.error("loading the viewer config failed", chrome.runtime.lastError || data);
+                return;
+            }
             const userAgent = data.userAgent || navigator.userAgent;
             document.getElementById("input-useragent").value = userAgent;
             document.getElementById("input-broadcastvideo").value = data.broadcastVideoUrl || "";
+            saveButtons.forEach((button) => { button.disabled = false; });
         });
 
     }
