@@ -35,6 +35,8 @@ const appXhtml = `<?xml version="1.0" encoding="UTF-8"?>
 </body></html>`;
 
 const requests = [];
+// set once the extension is loaded, for the page that tries to frame the viewer UI
+let extensionOrigin = '';
 const server = http.createServer((req, res) => {
     requests.push({ url: req.url, ua: req.headers['user-agent'], dest: req.headers['sec-fetch-dest'], site: req.headers['sec-fetch-site'] });
     if (req.url.startsWith('/app.xhtml') || req.url.startsWith('/app2.xhtml')) {
@@ -47,6 +49,9 @@ const server = http.createServer((req, res) => {
     } else if (req.url.startsWith('/plain.html')) {
         res.writeHead(200, { 'Content-Type': 'text/html' });
         res.end('<html><body>plain</body></html>');
+    } else if (req.url.startsWith('/frame-ui.html')) {
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end(`<html><body><iframe src="${extensionOrigin}/plugin.html"></iframe></body></html>`);
     } else if (req.url.startsWith('/api/manifest')) {
         // DASH manifest without ".mpd" in its url, only recognizable by content type
         res.writeHead(200, { 'Content-Type': 'application/dash+xml' });
@@ -175,6 +180,8 @@ try {
         list = await targets();
     }
     check('service worker registered', list.some(isExtensionWorker), list.map((t) => `${t.type} ${t.url}`));
+    // URL.origin is "null" for chrome-extension: urls
+    extensionOrigin = `chrome-extension://${new URL(list.find(isExtensionWorker).url).host}`;
     await sleep(EXTENSION_WARMUP_MS);
 
     const browserWs = (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()).webSocketDebuggerUrl;
@@ -351,6 +358,15 @@ try {
         check('plain page keeps default user agent', requests.slice(beforePlain).every((r) => !r.ua.includes('HbbTV')), requests.slice(beforePlain));
     }
 
+    // the viewer UI is only reachable through its per-session url, regular pages can't frame it by the extension's url
+    {
+        const framingTab = (await browser.send('Target.createTarget', { url: `${base}/frame-ui.html` })).result.targetId;
+        await sleep(1500);
+        const frames = (await targets()).filter((t) => t.parentId === framingTab).map((t) => t.url);
+        check('regular pages cannot frame the viewer UI', frames.length > 0 && !frames.some((url) => url.endsWith('/plugin.html')), frames);
+        await browser.send('Target.closeTarget', { targetId: framingTab });
+    }
+
     {
         const worker = (await targets()).find(isExtensionWorker);
         const iconResult = await evalIn(worker, `chrome.tabs.query({}).then((tabs) => Promise.all([
@@ -395,14 +411,17 @@ try {
 
     // popup "enforce plugin" toggle on a non-hbbtv page, then switch it off again
     {
-        const ui = connect((await appUi()).webSocketDebuggerUrl);
-        const plainTabId = await ui.eval(`chrome.tabs.query({}).then((tabs) => tabs.find((t) => t.url === ${JSON.stringify(`${base}/plain.html`)}).id)`);
-        await ui.eval(`chrome.runtime.sendMessage({ type: 'setPopupState', tabId: ${plainTabId}, message: { forcePlugin: true } })`);
+        // the popup is opened as a tab here; the service worker only accepts popup messages from the popup page
+        const popupTab = (await browser.send('Target.createTarget', { url: `${extensionOrigin}/popup.html` })).result.targetId;
+        await sleep(1000);
+        const popup = connect(tabById(await targets(), popupTab).webSocketDebuggerUrl);
+        const plainTabId = await popup.eval(`chrome.tabs.query({}).then((tabs) => tabs.find((t) => t.url === ${JSON.stringify(`${base}/plain.html`)}).id)`);
+        await popup.eval(`chrome.runtime.sendMessage({ type: 'setPopupState', tabId: ${plainTabId}, message: { forcePlugin: true } })`);
         await sleep(2500);
         list = await targets();
         const forced = tabById(list, plainTarget);
         const forcedState = forced && await evalIn(forced, `({ oipf: typeof window.oipfObjectFactory, ui: !!document.getElementById('tvi-hbbtv-viewer-ui') })`);
-        const popupState = await ui.eval(`chrome.runtime.sendMessage({ type: 'getPopupState', tabId: ${plainTabId} })`);
+        const popupState = await popup.eval(`chrome.runtime.sendMessage({ type: 'getPopupState', tabId: ${plainTabId} })`);
         check('popup force plugin: page keeps its url and gets polyfill and viewer UI',
             forced?.url === `${base}/plain.html` && forcedState?.oipf === 'object' && forcedState?.ui && uiFrameOf(list, plainTarget) && popupState?.forcePlugin === true,
             { url: forced?.url, forcedState, popupState });
@@ -413,16 +432,23 @@ try {
         await sleep(2000);
         const elsewhere = tabById(await targets(), plainTarget);
         const elsewhereState = elsewhere && await evalIn(elsewhere, `({ oipf: typeof window.oipfObjectFactory, ui: !!document.getElementById('tvi-hbbtv-viewer-ui'), ua: navigator.userAgent })`);
-        const elsewherePopup = await ui.eval(`chrome.runtime.sendMessage({ type: 'getPopupState', tabId: ${plainTabId} })`);
+        const elsewherePopup = await popup.eval(`chrome.runtime.sendMessage({ type: 'getPopupState', tabId: ${plainTabId} })`);
         check('popup force plugin applies only to the origin it was switched on for',
             elsewhere?.url === elsewhereUrl && elsewhereState?.oipf === 'undefined' && elsewhereState?.ui === false && !elsewhereState?.ua.includes('HbbTV') && elsewherePopup?.forcePlugin === false,
             { url: elsewhere?.url, elsewhereState, elsewherePopup });
         await evalIn(elsewhere, `setTimeout(() => { location.href = ${JSON.stringify(`${base}/plain.html`)}; }, 0)`);
         await sleep(2000);
 
-        await ui.eval(`chrome.runtime.sendMessage({ type: 'setPopupState', tabId: ${plainTabId}, message: { forcePlugin: false } })`);
+        await popup.eval(`chrome.runtime.sendMessage({ type: 'setPopupState', tabId: ${plainTabId}, message: { forcePlugin: false } })`);
         await sleep(2000);
-        ui.close();
+
+        // messages are only accepted where they belong: a framed UI in a regular tab can't change settings or other tabs
+        const uiMessageFromOtherTab = await popup.eval(`chrome.runtime.sendMessage({ type: 'userAgent', data: { userAgent: 'x' } })`);
+        const popupMessageFromUi = await evalIn(await appUi(), `chrome.runtime.sendMessage({ type: 'getPopupState', tabId: ${plainTabId} })`);
+        check('viewer UI messages only accepted from app tabs, popup messages only from the popup',
+            uiMessageFromOtherTab?.type === 'error' && popupMessageFromUi?.type === 'error', { uiMessageFromOtherTab, popupMessageFromUi });
+        popup.close();
+        await browser.send('Target.closeTarget', { targetId: popupTab });
         const restored = tabById(await targets(), plainTarget);
         const restoredState = restored && await evalIn(restored, `({ oipf: typeof window.oipfObjectFactory, ui: !!document.getElementById('tvi-hbbtv-viewer-ui') })`);
         check('popup force plugin off: page reloaded without polyfill and viewer UI',

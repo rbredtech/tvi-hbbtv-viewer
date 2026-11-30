@@ -226,6 +226,20 @@ const detectedAppUrls = new Map();
 const preparedConfigs = new Map();
 
 /**
+ * Whether url is an app page in the tab: an hbbtv content type was detected for it, or the popup forces its origin.
+ */
+async function getAppState(tabId, url) {
+    const [storedKnownUrl, popupState] = await Promise.all([
+        getTabState('knownUrl', tabId),
+        getTabState('popupState', tabId)
+    ]);
+    const knownUrl = detectedAppUrls.get(tabId) || storedKnownUrl;
+    // knownUrl is set when an hbbtv content type was detected, forcePlugin by the popup for the origin it was enabled on
+    const isForced = popupState?.forcePlugin === true && originOf(url) === popupState.forcedOrigin;
+    return { isApp: Boolean((knownUrl && url.includes(knownUrl)) || isForced), knownUrl };
+}
+
+/**
  * Decides what a committed main frame page is: an hbbtv app, another page of the app's origin, or a regular page.
  */
 async function classifyCommit(tabId, url) {
@@ -233,15 +247,7 @@ async function classifyCommit(tabId, url) {
     if (detectedUrl && url.includes(detectedUrl) && preparedConfigs.has(tabId)) {
         return { isApp: true, keepsUserAgent: true, config: await preparedConfigs.get(tabId) };
     }
-    const [storedKnownUrl, popupState, config] = await Promise.all([
-        getTabState('knownUrl', tabId),
-        getTabState('popupState', tabId),
-        getPolyfillBaseConfig(tabId)
-    ]);
-    const knownUrl = detectedAppUrls.get(tabId) || storedKnownUrl;
-    // knownUrl is set when an hbbtv content type was detected, forcePlugin by the popup for the origin it was enabled on
-    const isForced = popupState?.forcePlugin === true && originOf(url) === popupState.forcedOrigin;
-    const isApp = Boolean((knownUrl && url.includes(knownUrl)) || isForced);
+    const [{ isApp, knownUrl }, config] = await Promise.all([getAppState(tabId, url), getPolyfillBaseConfig(tabId)]);
     // other pages of the app's origin, e.g. served as plain html, get no polyfill but keep the TV user agent
     const keepsUserAgent = isApp || Boolean(knownUrl && originOf(url) === originOf(knownUrl));
     return { isApp, keepsUserAgent, config };
@@ -314,12 +320,26 @@ chrome.tabs.onRemoved.addListener((tabId) => {
     ]).catch((error) => console.error("cleaning up tab state failed", tabId, error));
 });
 
+// the viewer UI acts on the tab it is shown in, which has to be an app page
+const VIEWER_UI_MESSAGES = new Set(["getPolyfillBaseConfig", "userAgent", "broadcastVideoUrl", "channelChange"]);
+// the popup names the tab to act on, so these are only accepted from the popup itself
+const POPUP_MESSAGES = new Set(["setPopupState", "getPopupState"]);
+const POPUP_URL = chrome.runtime.getURL('popup.html');
+
 /**
  * Handle a message from the viewer UI (plugin.html, framed in the app page) or the popup.
  * {msg: {tabId, type/topic, message}} - payload of the message, the tab of the requesting popup.
  * @returns the response to send back
  */
 async function handleMessage(msg, sender) {
+    if (VIEWER_UI_MESSAGES.has(msg.type) && !(sender.tab && (await getAppState(sender.tab.id, sender.tab.url)).isApp)) {
+        console.warn("ignoring viewer UI message from a tab without an app", msg.type, sender.tab?.url);
+        return { type: "error" };
+    }
+    if (POPUP_MESSAGES.has(msg.type) && !(sender.url || '').startsWith(POPUP_URL)) {
+        console.warn("ignoring popup message from outside the popup", msg.type, sender.url);
+        return { type: "error" };
+    }
     // messages from the viewer UI
     if (msg.type === "getPolyfillBaseConfig") {
         return getPolyfillBaseConfig(sender.tab.id);
