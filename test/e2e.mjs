@@ -60,6 +60,8 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
+// same server, different origin
+const otherOrigin = `http://localhost:${server.address().port}`;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -399,6 +401,20 @@ try {
         check('popup force plugin: page keeps its url and gets polyfill and viewer UI',
             forced?.url === `${base}/plain.html` && forcedState?.oipf === 'object' && forcedState?.ui && uiFrameOf(list, plainTarget) && popupState?.forcePlugin === true,
             { url: forced?.url, forcedState, popupState });
+
+        // forcing applies to the origin it was switched on for, not to other sites the tab visits later
+        const elsewhereUrl = `${otherOrigin}/plain.html?other=origin`;
+        await evalIn(forced, `setTimeout(() => { location.href = ${JSON.stringify(elsewhereUrl)}; }, 0)`);
+        await sleep(2000);
+        const elsewhere = tabById(await targets(), plainTarget);
+        const elsewhereState = elsewhere && await evalIn(elsewhere, `({ oipf: typeof window.oipfObjectFactory, ui: !!document.getElementById('tvi-hbbtv-viewer-ui'), ua: navigator.userAgent })`);
+        const elsewherePopup = await ui.eval(`chrome.runtime.sendMessage({ type: 'getPopupState', tabId: ${plainTabId} })`);
+        check('popup force plugin applies only to the origin it was switched on for',
+            elsewhere?.url === elsewhereUrl && elsewhereState?.oipf === 'undefined' && elsewhereState?.ui === false && !elsewhereState?.ua.includes('HbbTV') && elsewherePopup?.forcePlugin === false,
+            { url: elsewhere?.url, elsewhereState, elsewherePopup });
+        await evalIn(elsewhere, `setTimeout(() => { location.href = ${JSON.stringify(`${base}/plain.html`)}; }, 0)`);
+        await sleep(2000);
+
         await ui.eval(`chrome.runtime.sendMessage({ type: 'setPopupState', tabId: ${plainTabId}, message: { forcePlugin: false } })`);
         await sleep(2000);
         ui.close();
@@ -488,7 +504,17 @@ try {
         const restoredUa = await evalIn(await appPage(), 'navigator.userAgent');
         check('empty user agent restores the default', restoredUa === defaultUa, restoredUa);
 
-        await evalIn(await appPage(), `setTimeout(() => { location.href = ${JSON.stringify(`${base}/plain.html?left=app`)}; }, 0)`);
+        // another page on the app's host, served as plain html: no polyfill, but its requests keep the TV user agent
+        await evalIn(await appPage(), `setTimeout(() => { location.href = ${JSON.stringify(`${base}/plain.html?same=host`)}; }, 0)`);
+        await sleep(2000);
+        const beforeSameHost = requests.length;
+        await evalIn(await appPage(), `fetch('/plain.html?fetch=same-host')`);
+        const sameHostRequests = requests.slice(beforeSameHost);
+        check('other pages of the app host keep the TV user agent',
+            sameHostRequests.length > 0 && sameHostRequests.every((r) => r.ua === defaultUa), sameHostRequests);
+
+        const leftUrl = `${otherOrigin}/plain.html?left=app`;
+        await evalIn(await appPage(), `setTimeout(() => { location.href = ${JSON.stringify(leftUrl)}; }, 0)`);
         await sleep(2000);
         const before = requests.length;
         const left = await appPage();
@@ -496,7 +522,7 @@ try {
         const afterLeaving = requests.slice(before);
         const rules = await evalIn((await targets()).find(isExtensionWorker), 'chrome.declarativeNetRequest.getSessionRules()');
         check('leaving the app for a regular page drops the TV user agent in that tab',
-            left?.url === `${base}/plain.html?left=app` && !leftUa?.includes('HbbTV') && afterLeaving.length > 0 && afterLeaving.every((r) => !r.ua.includes('HbbTV')) && rules?.length === 0,
+            left?.url === leftUrl && !leftUa?.includes('HbbTV') && afterLeaving.length > 0 && afterLeaving.every((r) => !r.ua.includes('HbbTV')) && rules?.length === 0,
             { url: left?.url, leftUa, afterLeaving, rules });
     }
 
