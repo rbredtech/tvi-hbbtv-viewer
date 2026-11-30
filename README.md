@@ -27,5 +27,5 @@ Headless Chrome does not support extensions, so we uncoupled the polyfill from t
 * Removed UI
 ## Credits
 Project has been forked from Karl Rousseau's HybridTVViewer (https://github.com/karl-rousseau/HybridTvViewer)
-Background videos are kindly provided by Blender Foundation (https://www.blender.org/about/projects/)
+The broadcast background video is provided by Pexels (https://www.pexels.com/video/6973424/)
 Thank you very much!
