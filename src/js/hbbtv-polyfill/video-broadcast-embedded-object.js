@@ -5,12 +5,19 @@
  * 7.13.1 The video/broadcast embedded object
  */
 
+import { MediaPlayer } from "dashjs";
+
+const DEFAULT_BROADCAST_VIDEO_URL = "https://videos.pexels.com/video-files/6973424/6973424-uhd_2560_1440_25fps.mp4";
+
+const isDashUrl = (url) => /\.mpd$/i.test(new URL(url, document.baseURI).pathname);
+
 export class OipfVideoBroadcastMapper {
     constructor(node) { // the vide/broadcast object tag
         console.log('hbbtv-polyfill: Create video to oipf object mapper.');
 
         this.oipfPluginObject = node;
         this.videoTag = undefined;
+        this.dashPlayer = undefined;
         this.injectBroadcastVideoMethods(this.oipfPluginObject);
     }
     injectBroadcastVideoMethods(oipfPluginObject) {
@@ -21,7 +28,17 @@ export class OipfVideoBroadcastMapper {
             this.videoTag.setAttribute('autoplay', ''); // note: call to bindToCurrentChannel() or play() is doing it
             this.videoTag.setAttribute('loop', '');
             this.videoTag.setAttribute('style', 'top:0px; left:0px; width:100%; height:100%;');
-            this.videoTag.src = "https://videos.pexels.com/video-files/6973424/6973424-uhd_2560_1440_25fps.mp4";
+            const videoUrl = window.HBBTV_POLYFILL_NS.broadcastVideoUrl || DEFAULT_BROADCAST_VIDEO_URL;
+            // the extension detects DASH by content type; standalone use without that hint falls back to the file extension
+            const isDash = typeof window.HBBTV_POLYFILL_NS.broadcastVideoIsDash === 'boolean'
+                ? window.HBBTV_POLYFILL_NS.broadcastVideoIsDash
+                : isDashUrl(videoUrl);
+            if (isDash) {
+                this.dashPlayer = MediaPlayer().create();
+                this.dashPlayer.initialize(this.videoTag, videoUrl, true);
+            } else {
+                this.videoTag.src = videoUrl;
+            }
             oipfPluginObject.appendChild(this.videoTag);
             oipfPluginObject.playState = 2;
             console.info('hbbtv-polyfill: BROADCAST VIDEO PLAYER ... ADDED');
@@ -63,8 +80,13 @@ export class OipfVideoBroadcastMapper {
             console.log('hbbtv-polyfill: BroadcastVideo nextChannel() ...');
             return currentChannel;
         };
-        oipfPluginObject.release = function () {
+        oipfPluginObject.release = () => {
             console.log('hbbtv-polyfill: BroadcastVideo release() ...2');
+            // stop dash.js from fetching further segments for the removed video
+            if (this.dashPlayer) {
+                this.dashPlayer.reset();
+                this.dashPlayer = undefined;
+            }
             var player = document.getElementById('hbbtv-polyfill-video-player');
             if (player) {
                 player.pause();

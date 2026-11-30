@@ -61,6 +61,44 @@ async function removeTabState(field, tabId) {
 const TAB_STATE_FIELDS = ['knownUrl', 'popupState', 'userAgent', 'channel'];
 
 /**
+ * The broadcast video replaces the built-in default in all tabs and survives browser restarts, so it lives in storage.local.
+ */
+const BROADCAST_VIDEO_KEY = 'broadcastVideo';
+const DASH_CONTENT_TYPES = ['application/dash+xml', 'video/vnd.mpeg.dash.mpd'];
+const DASH_DETECTION_TIMEOUT_MS = 5000;
+
+/**
+ * @returns {Promise<{url: string, isDash: boolean} | undefined>}
+ */
+async function getBroadcastVideo() {
+    const result = await chrome.storage.local.get(BROADCAST_VIDEO_KEY);
+    return result[BROADCAST_VIDEO_KEY];
+}
+
+/**
+ * Decided once when the url is saved, so the polyfill can set up the right player synchronously.
+ * A manifest url doesn't have to end in ".mpd", so the content type is checked as well; the service worker
+ * can read it from any server thanks to the host permissions, without CORS.
+ */
+async function isDashStream(url) {
+    if (/\.mpd$/i.test(new URL(url).pathname)) {
+        return true;
+    }
+    const controller = new AbortController();
+    try {
+        const response = await fetch(url, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(DASH_DETECTION_TIMEOUT_MS)]) });
+        const contentType = (response.headers.get('content-type') || '').toLowerCase();
+        return DASH_CONTENT_TYPES.some((type) => contentType.startsWith(type));
+    } catch (error) {
+        console.warn("detecting the broadcast video type failed, playing it as plain video", url, error);
+        return false;
+    } finally {
+        // only the headers are needed, don't download the video
+        controller.abort();
+    }
+}
+
+/**
  * Session rule ids are derived from the tab id, so each tab has at most one user agent rule.
  */
 async function applyUserAgentRule(tabId, userAgent) {
@@ -106,25 +144,32 @@ function getAppUrlFromTabUrl(tabUrl) {
 }
 
 async function getPolyfillBaseConfig(tabId) {
-    const [userAgent, channel] = await Promise.all([
+    const [userAgent, channel, broadcastVideo] = await Promise.all([
         getTabState('userAgent', tabId),
-        getTabState('channel', tabId)
+        getTabState('channel', tabId),
+        getBroadcastVideo()
     ]);
     return {
         userAgent,
-        currentChannel: channel || defaultChannel
+        currentChannel: channel || defaultChannel,
+        broadcastVideoUrl: broadcastVideo?.url,
+        broadcastVideoIsDash: broadcastVideo?.isDash
     };
 }
 
 /**
  * Runs in the main world of the app iframe, before the polyfill and the app's own scripts.
  */
-function setupPolyfillConfig(userAgent, currentChannel) {
+function setupPolyfillConfig(userAgent, currentChannel, broadcastVideoUrl, broadcastVideoIsDash) {
     if (userAgent) {
         Object.defineProperty(navigator, 'userAgent', { value: userAgent });
     }
     window.HBBTV_POLYFILL_NS = window.HBBTV_POLYFILL_NS || {};
     window.HBBTV_POLYFILL_NS.currentChannel = currentChannel;
+    if (broadcastVideoUrl) {
+        window.HBBTV_POLYFILL_NS.broadcastVideoUrl = broadcastVideoUrl;
+        window.HBBTV_POLYFILL_NS.broadcastVideoIsDash = broadcastVideoIsDash;
+    }
 }
 
 /**
@@ -139,7 +184,7 @@ async function injectIntoAppFrame(tabId, frameId) {
         world: 'MAIN',
         injectImmediately: true,
         func: setupPolyfillConfig,
-        args: [config.userAgent || null, config.currentChannel],
+        args: [config.userAgent || null, config.currentChannel, config.broadcastVideoUrl || null, config.broadcastVideoIsDash === true],
     });
     await chrome.scripting.executeScript({
         target,
@@ -232,6 +277,20 @@ async function handleMessage(msg, sender) {
         // storing userAgent and reload the app page currently shown, which the plugin page keeps in its url
         await setTabState('userAgent', sender.tab.id, msg.data.userAgent);
         await applyUserAgentRule(sender.tab.id, msg.data.userAgent);
+        await navigateToPluginPage(sender.tab.id, getAppUrlFromTabUrl(sender.tab.url));
+        return {};
+    }
+    if (msg.type === "broadcastVideoUrl") {
+        // an empty url restores the built-in default video
+        const url = (msg.data?.url || '').trim();
+        if (url && !(isHttpUrl(url) && URL.canParse(url))) {
+            return { type: "error" };
+        }
+        if (url) {
+            await chrome.storage.local.set({ [BROADCAST_VIDEO_KEY]: { url, isDash: await isDashStream(url) } });
+        } else {
+            await chrome.storage.local.remove(BROADCAST_VIDEO_KEY);
+        }
         await navigateToPluginPage(sender.tab.id, getAppUrlFromTabUrl(sender.tab.url));
         return {};
     }

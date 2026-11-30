@@ -9,6 +9,7 @@ A Chrome extension for developing and testing HbbTV apps in a desktop browser. W
 - **Virtual remote control** whose buttons light up according to the keyset the app has registered, plus keyboard shortcuts for every remote key.
 - **Channel list** to switch the simulated broadcast channel and load that channel's app.
 - **User agent override** per tab, applied to both the HTTP requests and `navigator.userAgent`.
+- **Custom broadcast video**: any MP4 or MPEG-DASH stream URL can replace the default video behind `video/broadcast`.
 - **Stream events** sent to the app from a form in the viewer.
 - **Address bar follows the app**, so reloading or bookmarking returns to the page the app currently shows.
 - **Enforce plugin**: a toggle in the toolbar popup opens any page in the viewer, even one not served as HbbTV.
@@ -47,9 +48,11 @@ Click into the app area to give it keyboard focus. The keyboard maps to remote c
 
 The power button on the virtual remote reloads the viewer. To change the user agent, edit it in the bottom panel and click **save**. The app reloads with the new user agent, which applies only to that tab.
 
+To use your own broadcast video, enter an MP4 or DASH URL under **Broadcast video** in the bottom panel and click **save**. The app reloads with that video. A URL is treated as DASH if its path ends in `.mpd` or the server responds with a DASH content type (`application/dash+xml`), which is checked once when saving. The URL applies to all tabs and is remembered across browser restarts. Clear the field and save to return to the default video.
+
 ## Standalone polyfill
 
-`build/hbbtv_polyfill.js` can be used without the extension, for example in automated tests with headless Chrome. Inject it into an HbbTV app page and it sets up the same OIPF objects and key handling. To control the channel it reports, set `window.HBBTV_POLYFILL_NS.currentChannel` before the script loads.
+`build/hbbtv_polyfill.js` can be used without the extension, for example in automated tests with headless Chrome. Inject it into an HbbTV app page and it sets up the same OIPF objects and key handling. To control the channel it reports, set `window.HBBTV_POLYFILL_NS.currentChannel` before the script loads; `window.HBBTV_POLYFILL_NS.broadcastVideoUrl` likewise replaces the broadcast video. Without the extension there is no content type check, so a DASH URL is only recognized by `.mpd`, unless you also set `window.HBBTV_POLYFILL_NS.broadcastVideoIsDash = true`.
 
 ## Development
 

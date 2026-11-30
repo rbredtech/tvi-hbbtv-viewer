@@ -36,7 +36,7 @@ const appXhtml = `<?xml version="1.0" encoding="UTF-8"?>
 
 const requests = [];
 const server = http.createServer((req, res) => {
-    requests.push({ url: req.url, ua: req.headers['user-agent'], dest: req.headers['sec-fetch-dest'] });
+    requests.push({ url: req.url, ua: req.headers['user-agent'], dest: req.headers['sec-fetch-dest'], site: req.headers['sec-fetch-site'] });
     if (req.url.startsWith('/app.xhtml') || req.url.startsWith('/app2.xhtml')) {
         res.writeHead(200, { 'Content-Type': 'application/vnd.hbbtv.xhtml+xml; charset=utf-8' });
         res.end(appXhtml);
@@ -46,6 +46,13 @@ const server = http.createServer((req, res) => {
     } else if (req.url.startsWith('/plain.html')) {
         res.writeHead(200, { 'Content-Type': 'text/html' });
         res.end('<html><body>plain</body></html>');
+    } else if (req.url.startsWith('/api/manifest')) {
+        // DASH manifest without ".mpd" in its url, only recognizable by content type
+        res.writeHead(200, { 'Content-Type': 'application/dash+xml' });
+        res.end('<?xml version="1.0"?><MPD xmlns="urn:mpeg:dash:schema:mpd:2011"/>');
+    } else if (req.url.startsWith('/api/video')) {
+        res.writeHead(200, { 'Content-Type': 'video/mp4' });
+        res.end();
     } else {
         res.writeHead(404);
         res.end();
@@ -351,6 +358,68 @@ try {
         uaPage.close();
         const frameAfterUa = findPage2Frame(await targets());
         check('user agent change reloads the page shown in the app iframe', frameAfterUa?.url === routeUrl, frameAfterUa?.url);
+    }
+
+    // broadcast video url from the bottom panel: saved with its button, reloads the app, applies to all tabs, empty restores the default
+    {
+        const findViewerAppFrame = (targetList) => targetList.find((t) => t.type === 'iframe' && t.url.startsWith(`${base}/app`));
+        const broadcastVideoSrc = async (frame) => frame && evalIn(frame, `document.querySelector('#video video')?.src`);
+        const saveInPanel = async (url) => {
+            const page = connect((await targets()).find(isPluginPage).webSocketDebuggerUrl);
+            // the tab reloads, so the click's evaluation may never answer
+            page.eval(`document.getElementById('input-broadcastvideo').value = ${JSON.stringify(url)};
+                document.getElementById('input-broadcastvideo-save').click();`);
+            await sleep(3000);
+            page.close();
+        };
+
+        const mp4Url = `${base}/broadcast.mp4`;
+        await saveInPanel(mp4Url);
+        let list = await targets();
+        const srcAfterSave = await broadcastVideoSrc(findViewerAppFrame(list));
+        const panelValue = await evalIn(list.find(isPluginPage), `document.getElementById('input-broadcastvideo').value`);
+        check('broadcast video url saved in panel replaces the video after reload', srcAfterSave === mp4Url && panelValue === mp4Url, { srcAfterSave, panelValue });
+
+        const otherTab = (await browser.send('Target.createTarget', { url: `${base}/app.xhtml?other=tab` })).result.targetId;
+        await sleep(3000);
+        const otherFrame = (await targets()).find((t) => t.type === 'iframe' && t.url === `${base}/app.xhtml?other=tab`);
+        const otherSrc = await broadcastVideoSrc(otherFrame);
+        check('broadcast video url applies to other tabs', otherSrc === mp4Url, otherSrc);
+        await browser.send('Target.closeTarget', { targetId: otherTab });
+
+        // dash.js loads the manifest from the app page (same-origin fetch); the video element would load it with dest "video".
+        // The service worker's content type check is a fetch too, but not a same-origin one.
+        const playedThroughDashJs = (manifestRequests) => manifestRequests.some((r) => r.dest === 'empty' && r.site === 'same-origin')
+            && !manifestRequests.some((r) => r.dest === 'video');
+
+        let before = requests.length;
+        await saveInPanel(`${base}/broadcast.mpd?token=1`);
+        const mpdRequests = requests.slice(before).filter((r) => r.url.startsWith('/broadcast.mpd'));
+        check('DASH broadcast video url (.mpd) is played through dash.js', playedThroughDashJs(mpdRequests), mpdRequests);
+
+        before = requests.length;
+        await saveInPanel(`${base}/api/manifest?id=1`);
+        const manifestRequests = requests.slice(before).filter((r) => r.url.startsWith('/api/manifest'));
+        check('DASH broadcast video url recognized by content type is played through dash.js', playedThroughDashJs(manifestRequests), manifestRequests);
+
+        const videoApiUrl = `${base}/api/video?id=1`;
+        await saveInPanel(videoApiUrl);
+        const videoApiSrc = await broadcastVideoSrc(findViewerAppFrame(await targets()));
+        check('broadcast video url with a video content type is played natively', videoApiSrc === videoApiUrl, videoApiSrc);
+
+        const page = connect((await targets()).find(isPluginPage).webSocketDebuggerUrl);
+        const rejected = await page.eval(`chrome.runtime.sendMessage({ type: 'broadcastVideoUrl', data: { url: 'javascript:alert(1)' } })`);
+        page.close();
+        const worker = (await targets()).find(isExtensionWorker);
+        const stored = await evalIn(worker, `chrome.storage.local.get('broadcastVideo')`);
+        check('invalid broadcast video url rejected',
+            rejected?.type === 'error' && stored?.broadcastVideo?.url === videoApiUrl && stored?.broadcastVideo?.isDash === false, { rejected, stored });
+
+        await saveInPanel('');
+        const defaultSrc = await broadcastVideoSrc(findViewerAppFrame(await targets()));
+        const storedAfterClear = await evalIn((await targets()).find(isExtensionWorker), `chrome.storage.local.get(null)`);
+        check('empty broadcast video url restores the default video',
+            defaultSrc?.startsWith('https://videos.pexels.com/') && !('broadcastVideo' in (storedAfterClear || {})), { defaultSrc, storedAfterClear });
     }
 
     // closing a tab cleans up its state and user agent rule

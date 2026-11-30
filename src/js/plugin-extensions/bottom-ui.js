@@ -28,12 +28,31 @@ export class BottomUi {
                 this.saveUA();
             })
         }
-        // get config and set user agent in ui
+        const saveBroadcastVideoButton = document.getElementById("input-broadcastvideo-save");
+        if (saveBroadcastVideoButton) {
+            saveBroadcastVideoButton.addEventListener("click", () => {
+                this.saveBroadcastVideo();
+            })
+        }
+        // get config and set user agent and broadcast video in ui
         this._sendMessageToBackgroundScript({type: "getPolyfillBaseConfig"}, (data) => {
             const userAgent = data.userAgent || navigator.userAgent;
             document.getElementById("input-useragent").value = userAgent;
+            document.getElementById("input-broadcastvideo").value = data.broadcastVideoUrl || "";
         });
 
+    }
+
+    saveBroadcastVideo() {
+        const input = document.getElementById("input-broadcastvideo");
+        input.setCustomValidity("");
+        // on success the tab reloads, so only an error needs handling here
+        this._sendMessageToBackgroundScript({ type: "broadcastVideoUrl", data: { url: input.value } }, (response) => {
+            if (response && response.type === "error") {
+                input.setCustomValidity("Enter an http(s) url, or leave the field empty for the default video.");
+                input.reportValidity();
+            }
+        });
     }
 
     saveUA() {
