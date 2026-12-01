@@ -252,6 +252,20 @@
         "id": 17
     },
     {
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-c/kdg/TVANachrichten/index.html",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "Allgäuer Nachrichten",
+            "name": "Allgäuer Nachrichten",
+            "nid": 1,
+            "onid": 1,
+            "sid": 14,
+            "tsid": 9999
+        },
+        "id": 334
+    },
+    {
         "appUrl": "http://itv.ard.de/ardstart/index.html",
         "channel": {
             "channelType": 2,
@@ -546,7 +560,7 @@
         "id": 38
     },
     {
-        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=cc.hbbtv.x.de.smartclip",
+        "appUrl": "http://cdn.tvtelemetrie.de/hbbtv.html?sd=comedyc",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -574,7 +588,7 @@
         "id": 40
     },
     {
-        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=cc.hbbtv.x.de.smartclip",
+        "appUrl": "http://cdn.tvtelemetrie.de/hbbtv.html?sd=comedyc",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -586,6 +600,34 @@
             "tsid": 1053
         },
         "id": 41
+    },
+    {
+        "appUrl": "http://cdn.tvtelemetrie.de/hbbtv.html?sd=comedyc",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "Comedy Central+1",
+            "name": "Comedy Central+1",
+            "nid": 1,
+            "onid": 1,
+            "sid": 8,
+            "tsid": 9999
+        },
+        "id": 328
+    },
+    {
+        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=crimetime.hbbtv.x.de.smartclip",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "Crime Time",
+            "name": "Crime Time",
+            "nid": 1,
+            "onid": 1,
+            "sid": 10,
+            "tsid": 9999
+        },
+        "id": 330
     },
     {
         "appUrl": "http://itv.ard.de/ardstart/index.html",
@@ -602,7 +644,21 @@
         "id": 42
     },
     {
-        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=dmax.hbbtv.x.de.smartclip",
+        "appUrl": "http://static.tvping.com/hbbtv/df1/index.html?df1",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "DF1",
+            "name": "DF1",
+            "nid": 1,
+            "onid": 1,
+            "sid": 6,
+            "tsid": 9999
+        },
+        "id": 326
+    },
+    {
+        "appUrl": "http://de.container.enhanced.live/dmax/",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -616,7 +672,21 @@
         "id": 43
     },
     {
-        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=dmax.hbbtv.x.de.smartclip",
+        "appUrl": "http://at.container.enhanced.live/dmax/",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "DMAX Austria",
+            "name": "DMAX Austria",
+            "nid": 1,
+            "onid": 1,
+            "sid": 1,
+            "tsid": 9999
+        },
+        "id": 321
+    },
+    {
+        "appUrl": "http://de.container.enhanced.live/dmax/",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -672,7 +742,21 @@
         "id": 47
     },
     {
-        "appUrl": "https://hbbtv.smart-tv-data.de/pub/smarttv/start.php?s=dmf",
+        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=deluxemusic.hbbtv.x.de.smartclip",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "Deluxe Music",
+            "name": "Deluxe Music",
+            "nid": 1,
+            "onid": 1,
+            "sid": 11,
+            "tsid": 9999
+        },
+        "id": 331
+    },
+    {
+        "appUrl": "http://hbbtv.smart-tv-data.de/pub/smarttv/start.php?s=dmf",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -756,7 +840,7 @@
         "id": 53
     },
     {
-        "appUrl": "http://hbbtv-1.eurosport.com/eurosport-frontend/dojoroot/app/pages/hbbtv/popup.html",
+        "appUrl": "http://de.container.enhanced.live/eurosport/",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -826,7 +910,7 @@
         "id": 58
     },
     {
-        "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/sesps/Franken-Fernsehen/index.html",
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-c/kdg/Franken-Fernsehen/index.html",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -838,6 +922,20 @@
             "tsid": 1049
         },
         "id": 59
+    },
+    {
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/bmt/franken_plus/index.html",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "Franken Plus",
+            "name": "Franken Plus",
+            "nid": 1,
+            "onid": 1,
+            "sid": 19,
+            "tsid": 9999
+        },
+        "id": 339
     },
     {
         "appUrl": "http://itv.ard.de/ardstart/index.html",
@@ -924,7 +1022,7 @@
         "id": 65
     },
     {
-        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=hgtv.hbbtv.x.de.smartclip",
+        "appUrl": "http://de.container.enhanced.live/hgtv/",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -1050,7 +1148,21 @@
         "id": 74
     },
     {
-        "appUrl": "https://hbbtv.juwelo.de:8443/index.html",
+        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=justfishing.hbbtv.x.de.smartclip",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "Just Fishing",
+            "name": "Just Fishing",
+            "nid": 1,
+            "onid": 1,
+            "sid": 12,
+            "tsid": 9999
+        },
+        "id": 332
+    },
+    {
+        "appUrl": "http://hbbtv.juwelo.de:8443/index.html",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -1118,6 +1230,20 @@
             "tsid": 1010
         },
         "id": 79
+    },
+    {
+        "appUrl": "http://tvconsent.krone.at/index.html?kronetv",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "Krone.tv",
+            "name": "Krone.tv",
+            "nid": 1,
+            "onid": 1,
+            "sid": 3,
+            "tsid": 9999
+        },
+        "id": 323
     },
     {
         "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/bmt/ltvp/index.html",
@@ -1330,7 +1456,7 @@
         "id": 94
     },
     {
-        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=mtv.hbbtv.x.de.smartclip",
+        "appUrl": "http://cdn.tvtelemetrie.de/hbbtv.html?sd=mtv",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -1344,7 +1470,7 @@
         "id": 95
     },
     {
-        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=mtv.hbbtv.x.de.smartclip",
+        "appUrl": "http://cdn.tvtelemetrie.de/hbbtv.html?sd=mtv",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -1428,7 +1554,7 @@
         "id": 101
     },
     {
-        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=n24doku.hbbtv.x.de.smartclip",
+        "appUrl": "http://cdn.welt-ctv.com/hbbtv.html?sd=n24doku",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -1454,6 +1580,48 @@
             "tsid": 7
         },
         "id": 103
+    },
+    {
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-c/kdg/DonauTV/index.html",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "NBTV Deggendorf",
+            "name": "NBTV Deggendorf",
+            "nid": 1,
+            "onid": 1,
+            "sid": 15,
+            "tsid": 9999
+        },
+        "id": 335
+    },
+    {
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-c/kdg/IsarTV/index.html",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "NBTV Landshut",
+            "name": "NBTV Landshut",
+            "nid": 1,
+            "onid": 1,
+            "sid": 16,
+            "tsid": 9999
+        },
+        "id": 336
+    },
+    {
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-c/kdg/trp1/index.html",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "NBTV Passau",
+            "name": "NBTV Passau",
+            "nid": 1,
+            "onid": 1,
+            "sid": 17,
+            "tsid": 9999
+        },
+        "id": 337
     },
     {
         "appUrl": "http://itv.ard.de/ardstart/index.html",
@@ -1722,7 +1890,7 @@
         "id": 122
     },
     {
-        "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/sesps/Niederbayern/index.html",
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/bmt/niederbayern_tv/index.html",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -1750,7 +1918,7 @@
         "id": 124
     },
     {
-        "appUrl": "http://cdn.digitaltext.rtl.de/launchbar/index-nitro-at.html",
+        "appUrl": "http://rtl-digitaltext.rtl-hbbtv.de/launchbar/index-nitro-at.html",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -1792,6 +1960,20 @@
         "id": 127
     },
     {
+        "appUrl": "http://cdn.tvtelemetrie.de/hbbtv.html?sd=nick",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "Nickelodeon",
+            "name": "Nickelodeon",
+            "nid": 1,
+            "onid": 1,
+            "sid": 9,
+            "tsid": 9999
+        },
+        "id": 329
+    },
+    {
         "appUrl": "http://itv.ard.de/ardstart/index.html",
         "channel": {
             "channelType": 1,
@@ -1820,7 +2002,7 @@
         "id": 129
     },
     {
-        "appUrl": "http://orfhbbtv.orf.at/orf/newsportal/index.html",
+        "appUrl": "http://orfhbbtv.orf.at/orf/redbutton/index.html?service=orf3",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -1834,7 +2016,7 @@
         "id": 130
     },
     {
-        "appUrl": "http://orfhbbtv.orf.at/orf/newsportal/index.html",
+        "appUrl": "http://orfhbbtv.orf.at/orf/redbutton/index.html?service=orfsp",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -1848,7 +2030,7 @@
         "id": 131
     },
     {
-        "appUrl": "http://orfhbbtv.orf.at/orf/newsportal/index.html",
+        "appUrl": "http://orfhbbtv.orf.at/orf/redbutton/index.html?service=orfsp",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -1862,7 +2044,7 @@
         "id": 132
     },
     {
-        "appUrl": "http://orfhbbtv.orf.at/orf/newsportal/index.html",
+        "appUrl": "http://orfhbbtv.orf.at/orf/redbutton/index.html?service=orf1",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -1876,7 +2058,7 @@
         "id": 133
     },
     {
-        "appUrl": "http://orfhbbtv.orf.at/orf/newsportal/index.html",
+        "appUrl": "http://orfhbbtv.orf.at/orf/redbutton/index.html?service=orf2",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -1890,7 +2072,7 @@
         "id": 134
     },
     {
-        "appUrl": "http://orfhbbtv.orf.at/orf/newsportal/index.html",
+        "appUrl": "http://orfhbbtv.orf.at/orf/redbutton/index.html?service=orf2",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -1904,7 +2086,7 @@
         "id": 135
     },
     {
-        "appUrl": "http://orfhbbtv.orf.at/orf/newsportal/index.html",
+        "appUrl": "http://orfhbbtv.orf.at/orf/redbutton/index.html?service=orf2",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -1918,7 +2100,7 @@
         "id": 136
     },
     {
-        "appUrl": "http://orfhbbtv.orf.at/orf/newsportal/index.html",
+        "appUrl": "http://orfhbbtv.orf.at/orf/redbutton/index.html?service=orf2",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -1932,7 +2114,7 @@
         "id": 137
     },
     {
-        "appUrl": "http://orfhbbtv.orf.at/orf/newsportal/index.html",
+        "appUrl": "http://orfhbbtv.orf.at/orf/redbutton/index.html?service=orf2",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -1946,7 +2128,7 @@
         "id": 138
     },
     {
-        "appUrl": "http://orfhbbtv.orf.at/orf/newsportal/index.html",
+        "appUrl": "http://orfhbbtv.orf.at/orf/redbutton/index.html?service=orf2",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -1960,7 +2142,7 @@
         "id": 139
     },
     {
-        "appUrl": "http://orfhbbtv.orf.at/orf/newsportal/index.html",
+        "appUrl": "http://orfhbbtv.orf.at/orf/redbutton/index.html?service=orf2",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -1974,7 +2156,7 @@
         "id": 140
     },
     {
-        "appUrl": "http://orfhbbtv.orf.at/orf/newsportal/index.html",
+        "appUrl": "http://orfhbbtv.orf.at/orf/redbutton/index.html?service=orf2",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -1988,7 +2170,7 @@
         "id": 141
     },
     {
-        "appUrl": "http://orfhbbtv.orf.at/orf/newsportal/index.html",
+        "appUrl": "http://orfhbbtv.orf.at/orf/redbutton/index.html?service=orf2",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -2002,7 +2184,21 @@
         "id": 142
     },
     {
-        "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/sesps/otv/index.html",
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/bmt/tva_otv/index.html",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "OTVA",
+            "name": "OTVA",
+            "nid": 1,
+            "onid": 1,
+            "sid": 18,
+            "tsid": 9999
+        },
+        "id": 338
+    },
+    {
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-c/kdg/otv/index.html",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -2042,6 +2238,20 @@
             "tsid": 1093
         },
         "id": 145
+    },
+    {
+        "appUrl": "http://hbbtv-apps.redbutton.de/puls24-at/index.html",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "PULS 24",
+            "name": "PULS 24",
+            "nid": 1,
+            "onid": 1,
+            "sid": 5,
+            "tsid": 9999
+        },
+        "id": 325
     },
     {
         "appUrl": "http://hbbtv.prosiebensat1puls4.com/service/redbutton.php?brand=p4at",
@@ -2170,7 +2380,7 @@
         "id": 154
     },
     {
-        "appUrl": "https://hbbtv.qvc.de/hbbtv/qvc/index.php",
+        "appUrl": "http://hbbtv.qvc.de/hbbtv/qvc/index.php",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -2184,7 +2394,7 @@
         "id": 155
     },
     {
-        "appUrl": "https://hbbtv.qvc.de/hbbtv/qvc/index.php",
+        "appUrl": "http://hbbtv.qvc.de/hbbtv/qvc/index.php",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -2198,7 +2408,7 @@
         "id": 156
     },
     {
-        "appUrl": "https://hbbtv.qvc.de/hbbtv/qvc/index.php",
+        "appUrl": "http://hbbtv.qvc.de/hbbtv/qvc/index.php",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -2212,7 +2422,7 @@
         "id": 157
     },
     {
-        "appUrl": "https://hbbtv.qvc.de/hbbtv/qvc_beauty/index.php",
+        "appUrl": "http://hbbtv.qvc.de/hbbtv/qvc_beauty/index.php",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -2226,7 +2436,7 @@
         "id": 158
     },
     {
-        "appUrl": "https://hbbtv.qvc.de/hbbtv/qvc_beauty/index.php",
+        "appUrl": "http://hbbtv.qvc.de/hbbtv/qvc_beauty/index.php",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -2240,7 +2450,7 @@
         "id": 159
     },
     {
-        "appUrl": "https://hbbtv.qvc.de/hbbtv/qvc/index.php",
+        "appUrl": "http://hbbtv.qvc.de/hbbtv/qvc/index.php",
         "channel": {
             "channelType": 31,
             "idType": 15,
@@ -2254,7 +2464,7 @@
         "id": 160
     },
     {
-        "appUrl": "https://hbbtv.qvc.de/hbbtv/qvc_plus/index.php",
+        "appUrl": "http://hbbtv.qvc.de/hbbtv/qvc_plus/index.php",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -2268,7 +2478,7 @@
         "id": 161
     },
     {
-        "appUrl": "https://hbbtv.qvc.de/hbbtv/qvc_plus/index.php",
+        "appUrl": "http://hbbtv.qvc.de/hbbtv/qvc_plus/index.php",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -2296,7 +2506,7 @@
         "id": 163
     },
     {
-        "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/sesps/RegioTV/index.html",
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-c/kdg/RegioTV/index.html",
         "channel": {
             "channelType": 22,
             "idType": 15,
@@ -2324,7 +2534,7 @@
         "id": 165
     },
     {
-        "appUrl": "http://cdn.digitaltext-at.rtl.de/launchbar/index-at.html",
+        "appUrl": "http://rtl-digitaltext.rtl-hbbtv.de/launchbar/index-rtl-at.html",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -2338,7 +2548,7 @@
         "id": 166
     },
     {
-        "appUrl": "http://cdn.digitaltext.rtl.de/launchbar/index.html",
+        "appUrl": "http://rtl-digitaltext.rtl-hbbtv.de/launchbar/index-rtl-de.html",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -2366,7 +2576,7 @@
         "id": 168
     },
     {
-        "appUrl": "http://cdn.digitaltext.rtl.de/launchbar/index.html",
+        "appUrl": "http://rtl-digitaltext.rtl-hbbtv.de/launchbar/index-rtl-de.html",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -2380,7 +2590,7 @@
         "id": 169
     },
     {
-        "appUrl": "http://cdn.digitaltext.rtl.de/launchbar/index.html",
+        "appUrl": "http://rtl-digitaltext.rtl-hbbtv.de/launchbar/index-rtl-de.html",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -2394,7 +2604,7 @@
         "id": 170
     },
     {
-        "appUrl": "http://cdn.digitaltext-at.rtl.de/launchbar/index-at.html",
+        "appUrl": "http://rtl-digitaltext.rtl-hbbtv.de/launchbar/index-rtl-at.html",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -2408,7 +2618,7 @@
         "id": 171
     },
     {
-        "appUrl": "http://cdn.digitaltext.rtl.de/launchbar/index.html",
+        "appUrl": "http://rtl-digitaltext.rtl-hbbtv.de/launchbar/index-rtl-de.html",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -2422,7 +2632,7 @@
         "id": 172
     },
     {
-        "appUrl": "http://www.rtl2.de/hbbtvp/index-at.html",
+        "appUrl": "http://hbbtv.rtl2.de/cta/?cc=at",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -2436,7 +2646,7 @@
         "id": 173
     },
     {
-        "appUrl": "http://cdn.digitaltext.rtl.de/launchbar/index.html",
+        "appUrl": "http://rtl-digitaltext.rtl-hbbtv.de/launchbar/index-rtl-de.html",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -2450,7 +2660,7 @@
         "id": 174
     },
     {
-        "appUrl": "http://cdn.digitaltext.rtl.de/launchbar/index.html",
+        "appUrl": "http://rtl-digitaltext.rtl-hbbtv.de/launchbar/index-rtl-de.html",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -2478,7 +2688,7 @@
         "id": 176
     },
     {
-        "appUrl": "http://www.rtl2.de/hbbtvp",
+        "appUrl": "http://hbbtv.rtl2.de/ct/?cc=de",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -2492,7 +2702,7 @@
         "id": 177
     },
     {
-        "appUrl": "http://www.rtl2.de/hbbtvp/index-at.html",
+        "appUrl": "http://hbbtv.rtl2.de/cta/?cc=at",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -2506,7 +2716,7 @@
         "id": 178
     },
     {
-        "appUrl": "http://www.rtl2.de/hbbtvp",
+        "appUrl": "http://hbbtv.rtl2.de/ct/?cc=de",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -2520,12 +2730,12 @@
         "id": 179
     },
     {
-        "appUrl": "http://cdn.digitaltext.rtl.de/launchbar/index-rtlplus.html",
+        "appUrl": "http://rtl-digitaltext.rtl-hbbtv.de/launchbar/index-rtlplus-de.html",
         "channel": {
             "channelType": 1,
             "idType": 15,
-            "longName": "RTLplus",
-            "name": "RTLplus",
+            "longName": "RTLup",
+            "name": "RTLup",
             "nid": 1,
             "onid": 1,
             "sid": 12080,
@@ -2814,7 +3024,7 @@
         "id": 200
     },
     {
-        "appUrl": "http://hbbtv.sport1.de/redbutton/redbutton.php?cc=de",
+        "appUrl": "http://hbbtv.sport1.de/redbutton/redbutton.php",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -2828,7 +3038,7 @@
         "id": 201
     },
     {
-        "appUrl": "http://hbbtv.sport1.de/redbutton/redbutton.php?cc=de",
+        "appUrl": "http://hbbtv.sport1.de/redbutton/redbutton.php",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -3094,6 +3304,20 @@
         "id": 220
     },
     {
+        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=schlagerdeluxe.hbbtv.x.de.smartclip",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "Schlager Deluxe",
+            "name": "Schlager Deluxe",
+            "nid": 1,
+            "onid": 1,
+            "sid": 13,
+            "tsid": 9999
+        },
+        "id": 333
+    },
+    {
         "appUrl": "http://kyrene-tr.redtech.redbull.com/stv/index.html?stvde-sd-sat",
         "channel": {
             "channelType": 1,
@@ -3136,7 +3360,7 @@
         "id": 223
     },
     {
-        "appUrl": "http://daphne-tr.redtech.redbull.com/stv/index.html?stvat-sd-sat",
+        "appUrl": "http://hbbtv.servustv.com/content/themes/hbbtv-theme/1-0/dist/index.html?stvat-sd-sat",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -3164,7 +3388,7 @@
         "id": 225
     },
     {
-        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=tele5.hbbtv.x.de.smartclip",
+        "appUrl": "http://de.container.enhanced.live/tele5/",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -3178,7 +3402,7 @@
         "id": 226
     },
     {
-        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=tele5.hbbtv.x.de.smartclip",
+        "appUrl": "http://de.container.enhanced.live/tele5/",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -3192,7 +3416,7 @@
         "id": 227
     },
     {
-        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=tlc.hbbtv.x.de.smartclip",
+        "appUrl": "http://de.container.enhanced.live/tlc/",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -3206,7 +3430,21 @@
         "id": 228
     },
     {
-        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=tlc.hbbtv.x.de.smartclip",
+        "appUrl": "http://at.container.enhanced.live/tlc/",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "TLC Austria",
+            "name": "TLC Austria",
+            "nid": 1,
+            "onid": 1,
+            "sid": 2,
+            "tsid": 9999
+        },
+        "id": 322
+    },
+    {
+        "appUrl": "http://de.container.enhanced.live/tlc/",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -3220,7 +3458,7 @@
         "id": 229
     },
     {
-        "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/sesps/Mainfranken/index.html",
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-c/kdg/TVtouringWuerzburg/index.html",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -3234,7 +3472,7 @@
         "id": 230
     },
     {
-        "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/sesps/tva/index.html",
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-c/kdg/TVARegensburg/index.html",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -3304,7 +3542,7 @@
         "id": 235
     },
     {
-        "appUrl": "http://cdn.digitaltext-at.vox.de/launchbar/index-at.html",
+        "appUrl": "http://vox-digitaltext.rtl-hbbtv.de/launchbar/index-vox-at.html",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -3346,7 +3584,7 @@
         "id": 238
     },
     {
-        "appUrl": "http://cdn.digitaltext-at.vox.de/launchbar/index-at.html",
+        "appUrl": "http://vox-digitaltext.rtl-hbbtv.de/launchbar/index-vox-at.html",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -3358,6 +3596,20 @@
             "tsid": 1041
         },
         "id": 239
+    },
+    {
+        "appUrl": "http://rtl-digitaltext.rtl-hbbtv.de/launchbar/index-voxup-de.html",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "VOXup",
+            "name": "VOXup",
+            "nid": 1,
+            "onid": 1,
+            "sid": 7,
+            "tsid": 9999
+        },
+        "id": 327
     },
     {
         "appUrl": "http://itv.ard.de/ardstart/index.html",
@@ -3752,7 +4004,7 @@
         "id": 267
     },
     {
-        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=welt.hbbtv.x.de.smartclip",
+        "appUrl": "http://cdn.welt-ctv.com/hbbtv.html?sd=welt",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -3766,7 +4018,7 @@
         "id": 268
     },
     {
-        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=welt.hbbtv.x.de.smartclip",
+        "appUrl": "http://cdn.welt-ctv.com/hbbtv.html?sd=welt",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -3780,7 +4032,7 @@
         "id": 269
     },
     {
-        "appUrl": "http://cdn.hbbtv.smartclip.net/loader.html?channel=welt.hbbtv.x.de.smartclip",
+        "appUrl": "http://cdn.welt-ctv.com/hbbtv.html?sd=welt",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -3906,7 +4158,7 @@
         "id": 278
     },
     {
-        "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/sesps/a.tv/index.html",
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/bmt/a.tv/index.html",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -3920,7 +4172,7 @@
         "id": 279
     },
     {
-        "appUrl": "http://static-cdn.arte.tv/redbutton/index.html",
+        "appUrl": "http://www.arte.tv/redbutton/index.html",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -3934,7 +4186,7 @@
         "id": 280
     },
     {
-        "appUrl": "http://static-cdn.arte.tv/redbutton/index.html",
+        "appUrl": "http://www.arte.tv/redbutton/index.html",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -4144,7 +4396,7 @@
         "id": 295
     },
     {
-        "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/sesps/muenchen.tv/index.html",
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-c/kdg/muenchen.tv/index.html",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -4158,7 +4410,7 @@
         "id": 296
     },
     {
-        "appUrl": "http://cdn.digitaltext.rtl.de/launchbar/index-ntv-de.html",
+        "appUrl": "http://rtl-digitaltext.rtl-hbbtv.de/launchbar/index-ntv-de.html",
         "channel": {
             "channelType": 1,
             "idType": 15,
@@ -4186,7 +4438,7 @@
         "id": 298
     },
     {
-        "appUrl": "http://cdn.digitaltext.rtl.de/launchbar/index-ntv-de.html",
+        "appUrl": "http://rtl-digitaltext.rtl-hbbtv.de/launchbar/index-ntv-de.html",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -4212,6 +4464,20 @@
             "tsid": 1113
         },
         "id": 300
+    },
+    {
+        "appUrl": "http://static.tvping.com/hbbtv/oe24/index.html?oe24-sd-sat",
+        "channel": {
+            "channelType": 1,
+            "idType": 15,
+            "longName": "oe24.tv",
+            "name": "oe24.tv",
+            "nid": 1,
+            "onid": 1,
+            "sid": 4,
+            "tsid": 9999
+        },
+        "id": 324
     },
     {
         "appUrl": "http://itv.ard.de/ardstart/index.html",
@@ -4340,7 +4606,7 @@
         "id": 309
     },
     {
-        "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/sesps/rfo/index.html",
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-c/kdg/rfo/index.html",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -4424,7 +4690,7 @@
         "id": 315
     },
     {
-        "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/sesps/TV-Oberfranken/index.html",
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-c/kdg/TV-Oberfranken/index.html",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -4438,7 +4704,7 @@
         "id": 316
     },
     {
-        "appUrl": "http://hbbtv.bmt-technik.de/dvb-s/sesps/intv/index.html",
+        "appUrl": "http://hbbtv.bmt-technik.de/dvb-c/kdg/intv/index.html",
         "channel": {
             "channelType": 25,
             "idType": 15,
@@ -4480,7 +4746,7 @@
         "id": 319
     },
     {
-        "appUrl": "https://hbbtv.qvc.de/hbbtv/qvc_plus/index.php",
+        "appUrl": "http://hbbtv.qvc.de/hbbtv/qvc_plus/index.php",
         "channel": {
             "channelType": 0,
             "idType": 15,
