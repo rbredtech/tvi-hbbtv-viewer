@@ -294,6 +294,33 @@ try {
         check('remote control button enabled by the app keyset sends its key to the app', okButton === true && receivedKeys?.includes(13), { okButton, receivedKeys });
     }
 
+    // a mouse click on the remote focuses the viewer UI iframe; its key must still reach the element the app focused
+    {
+        const page = connect((await appPage()).webSocketDebuggerUrl);
+        // the default headless window is smaller than app and remote
+        await page.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
+        const focusedBefore = await page.eval(`(() => {
+            const button = document.createElementNS('http://www.w3.org/1999/xhtml', 'button');
+            button.id = 'focused-button';
+            button.setAttribute('style', 'position: absolute; top: 0; left: 0;');
+            button.addEventListener('keydown', (event) => { window.focusedButtonKeys = (window.focusedButtonKeys || []).concat(event.keyCode); });
+            document.body.appendChild(button);
+            window.scrollTo(0, 0);
+            button.focus({ preventScroll: true });
+            return document.activeElement.id;
+        })()`);
+        const frameRect = await page.eval(`JSON.parse(JSON.stringify(document.getElementById('tvi-hbbtv-viewer-ui').getBoundingClientRect()))`);
+        const okRect = await evalIn(await appUi(), `JSON.parse(JSON.stringify(document.querySelector('#remote .navigation.ok').getBoundingClientRect()))`);
+        const x = frameRect.left + okRect.left + okRect.width / 2, y = frameRect.top + okRect.top + okRect.height / 2;
+        for (const type of ['mousePressed', 'mouseReleased']) {
+            await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+        }
+        await sleep(300);
+        const after = await page.eval(`({ keys: window.focusedButtonKeys, active: document.activeElement && document.activeElement.id })`);
+        page.close();
+        check('remote control click keeps the app focus, its key reaches the focused element', focusedBefore === 'focused-button' && after?.keys?.includes(13) && after?.active === 'focused-button', { focusedBefore, after });
+    }
+
     // the channel list overlaps the app area, so the UI iframe moves in front of the app while it is open
     {
         const zIndex = async () => evalIn(await appPage(), `getComputedStyle(document.getElementById('tvi-hbbtv-viewer-ui')).zIndex`);
