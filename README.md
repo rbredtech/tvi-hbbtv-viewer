@@ -79,7 +79,7 @@ Source layout under `src/js`:
 
 This project is based on [HybridTvViewer](https://github.com/karl-rousseau/HybridTvViewer) by Karl Rousseau. It was developed further in the fork maintained by smartclip ([smartclip/HybridTvViewer](https://github.com/smartclip/HybridTvViewer)), which this repository continues. Many thanks to both for the groundwork.
 
-The broadcast background video is from [Pexels](https://www.pexels.com/video/6973424/).
+The broadcast background video is from [Pexels](https://www.pexels.com/video/28561594/).
 
 ## License
 

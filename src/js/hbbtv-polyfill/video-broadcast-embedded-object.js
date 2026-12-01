@@ -8,7 +8,7 @@
 import { createDashPlayer } from "./dash";
 import { playMedia } from "./autoplay";
 
-const DEFAULT_BROADCAST_VIDEO_URL = "https://videos.pexels.com/video-files/6973424/6973424-uhd_2560_1440_25fps.mp4";
+const DEFAULT_BROADCAST_VIDEO_URL = "https://videos.pexels.com/video-files/28561594/12421541_2560_1440_30fps.mp4";
 
 const isDashUrl = (url) => /\.mpd$/i.test(new URL(url, document.baseURI).pathname);
 
