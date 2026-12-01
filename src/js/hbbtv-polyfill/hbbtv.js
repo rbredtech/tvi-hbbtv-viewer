@@ -272,9 +272,9 @@ export const hbbtvFn = function () {
 };
 
 /**
- * Detect existing hbb objects and append oipf functionality. Needs the DOM, unlike hbbtvFn.
+ * Append oipf functionality to an hbb <object> element, called for each element when it is added to the document.
  */
-export const mixinOipfObjects = function () {
+export const mixinOipfObject = function (oipfPluginObject) {
     // inject properties of source into target
     function mixin(source, target) {
         for (var prop in source) {
@@ -283,18 +283,12 @@ export const mixinOipfObjects = function () {
             }
         }
     }
-    // Introspection: looking for existing objects ...
-    var objects = document.getElementsByTagName("object");
-    for (var i = 0; i < objects.length; i++) {
-        var oipfPluginObject = objects.item(i);
-        var sType = oipfPluginObject.getAttribute("type");
-        if (sType === "application/oipfApplicationManager") {
-            mixin(window.oipfApplicationManager, oipfPluginObject);
-        } else if (sType === "application/oipfConfiguration") {
-            mixin(window.oipfConfiguration, oipfPluginObject);
-        } else if (sType === "oipfCapabilities") {
-            mixin(window.oipfCapabilities, oipfPluginObject);
-            break;
-        }
+    var sType = oipfPluginObject.getAttribute("type");
+    if (sType === "application/oipfApplicationManager") {
+        mixin(window.oipfApplicationManager, oipfPluginObject);
+    } else if (sType === "application/oipfConfiguration") {
+        mixin(window.oipfConfiguration, oipfPluginObject);
+    } else if (sType === "oipfCapabilities") {
+        mixin(window.oipfCapabilities, oipfPluginObject);
     }
 };

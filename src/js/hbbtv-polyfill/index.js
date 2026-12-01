@@ -1,5 +1,5 @@
 import { keyEventInit } from "./keyevent-init.js";
-import { hbbtvFn, mixinOipfObjects } from "./hbbtv.js";
+import { hbbtvFn, mixinOipfObject } from "./hbbtv.js";
 import { VideoHandler } from "./hbb-video-handler.js";
 
 /**
@@ -32,15 +32,33 @@ function initGlobals() {
     hbbtvFn();
 }
 
-// everything that works on the document's elements
-function initDom() {
-    // set body position
+/**
+ * Apps call the methods of their <object> elements from scripts that run while the page is parsed, e.g. from a
+ * script right after the objects, so each element is set up as soon as it is added, not on DOMContentLoaded.
+ */
+function watchObjects() {
+    const videoHandler = new VideoHandler();
+    const setUpElements = new WeakSet();
+    const setUp = (node) => {
+        if (node.nodeType !== Node.ELEMENT_NODE || setUpElements.has(node)) {
+            return;
+        }
+        setUpElements.add(node);
+        if (node.localName === "object") {
+            mixinOipfObject(node);
+        }
+        videoHandler.checkNodeTypeAndInjectVideoMethods(node);
+    };
+    document.querySelectorAll("*").forEach(setUp);
+    new MutationObserver((mutations) => {
+        mutations.forEach((mutation) => mutation.addedNodes.forEach(setUp));
+    }).observe(document, { childList: true, subtree: true });
+}
+
+function initBody() {
     document.body.style.position = "absolute";
     document.body.style.width = "1280px";
     document.body.style.height = "720px";
-
-    mixinOipfObjects();
-    new VideoHandler().initialize();
 
     console.log("hbbtv-polyfill: loaded");
 }
@@ -55,9 +73,10 @@ export function loadPolyfill() {
     }
     initGlobals();
     window.HBBTV_POLYFILL_NS.polyfillLoaded = true;
+    watchObjects();
     if (!document.body) {
-        document.addEventListener("DOMContentLoaded", initDom);
+        document.addEventListener("DOMContentLoaded", initBody);
     } else {
-        initDom();
+        initBody();
     }
 }

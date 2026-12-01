@@ -36,6 +36,10 @@ document.addEventListener('keydown', function (event) { if (event.keyCode === 40
 <body>
 <object id="appmgr" type="application/oipfApplicationManager"></object>
 <object id="video" type="video/broadcast"></object>
+<script type="text/javascript">//<![CDATA[
+window.seenInBody = { inline: { appMgr: typeof document.getElementById('appmgr').getOwnerApplication, video: typeof document.getElementById('video').setFullScreen } };
+//]]></script>
+<script type="text/javascript" src="/body.js"></script>
 <div id="out">app body</div>
 </body></html>`;
 
@@ -54,6 +58,10 @@ const server = http.createServer((req, res) => {
         res.writeHead(200, { 'Content-Type': 'text/javascript' });
         // what the app's first script sees while the page is still being parsed
         res.end('window.appScriptRan = true; window.seenWhileParsing = { oipf: typeof window.oipfObjectFactory, channel: window.HBBTV_POLYFILL_NS && window.HBBTV_POLYFILL_NS.currentChannel.name };');
+    } else if (req.url.startsWith('/body.js')) {
+        res.writeHead(200, { 'Content-Type': 'text/javascript' });
+        // apps start from a script after their <object> elements, before DOMContentLoaded
+        res.end(`window.seenInBody.external = { appMgr: typeof document.getElementById('appmgr').getOwnerApplication, video: typeof document.getElementById('video').setFullScreen };`);
     } else if (req.url.startsWith('/plain.html')) {
         res.writeHead(200, { 'Content-Type': 'text/html' });
         res.end('<html><body>plain</body></html>');
@@ -177,6 +185,7 @@ async function fireIn(target, expression, settleMs) {
 
 const results = [];
 const check = (name, ok, detail) => results.push({ name, ok: !!ok, detail });
+const objectsPolyfilled = (seen) => ['inline', 'external'].every((script) => seen?.[script]?.appMgr === 'function' && seen?.[script]?.video === 'function');
 
 try {
     await loadExtensionViaPipe();
@@ -421,6 +430,9 @@ try {
             workerStopped && state?.oipf === 'object' && state?.ui && state?.ua === testUa && requests.slice(before).every((r) => r.ua === testUa),
             { workerStopped, state, requests: requests.slice(before) });
         check('after service worker stop: inline head scripts still see the polyfill (early polyfill)', state?.seenInHead?.oipf === 'object', state?.seenInHead);
+        const seenInBody = await evalIn(await appPage(), 'window.seenInBody');
+        // on a first visit the polyfill is injected on commit, which can be later than these scripts
+        check('early polyfill: <object> elements polyfilled for scripts after them, while the page is parsed', objectsPolyfilled(seenInBody), seenInBody);
     }
 
     // simulated browser restart: session state wiped, a reload detects the app again from its content type

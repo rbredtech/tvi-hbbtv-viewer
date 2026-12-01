@@ -20,8 +20,15 @@ export class OipfVideoBroadcastMapper {
         this.videoTag = undefined;
         this.dashPlayer = undefined;
         this.injectBroadcastVideoMethods(this.oipfPluginObject);
+        // the object is set up while the page is parsed, but the broadcast video url comes with the per-tab config,
+        // which the early polyfill doesn't wait for
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", () => this.addVideoPlayer(this.oipfPluginObject), { once: true });
+        } else {
+            this.addVideoPlayer(this.oipfPluginObject);
+        }
     }
-    injectBroadcastVideoMethods(oipfPluginObject) {
+    addVideoPlayer(oipfPluginObject) {
         var isVideoPlayerAlreadyAdded = oipfPluginObject.children.length > 0;
         if (!isVideoPlayerAlreadyAdded) {
             this.videoTag = document.createElement('video');
@@ -48,12 +55,11 @@ export class OipfVideoBroadcastMapper {
             oipfPluginObject.playState = 2;
             console.info('hbbtv-polyfill: BROADCAST VIDEO PLAYER ... ADDED');
         }
-
-        // inject OIPF methods ...
-
-        //injectBroadcastVideoMethods(oipfPluginObject);
-        var currentChannel = window.HBBTV_POLYFILL_NS.currentChannel;
-        oipfPluginObject.currentChannel = currentChannel;
+    }
+    injectBroadcastVideoMethods(oipfPluginObject) {
+        // read when used: the per-tab channel can arrive after the object was set up
+        const currentChannel = () => window.HBBTV_POLYFILL_NS.currentChannel;
+        Object.defineProperty(oipfPluginObject, 'currentChannel', { get: currentChannel, enumerable: true, configurable: true });
         oipfPluginObject.createChannelObject = function () {
             console.log('hbbtv-polyfill: BroadcastVideo createChannelObject() ...');
         };
@@ -79,11 +85,11 @@ export class OipfVideoBroadcastMapper {
         };
         oipfPluginObject.prevChannel = function () {
             console.log('hbbtv-polyfill: BroadcastVideo prevChannel() ...');
-            return currentChannel;
+            return currentChannel();
         };
         oipfPluginObject.nextChannel = function () {
             console.log('hbbtv-polyfill: BroadcastVideo nextChannel() ...');
-            return currentChannel;
+            return currentChannel();
         };
         oipfPluginObject.release = () => {
             console.log('hbbtv-polyfill: BroadcastVideo release() ...2');
@@ -101,9 +107,12 @@ export class OipfVideoBroadcastMapper {
         function ChannelConfig() {
         }
         ChannelConfig.prototype.channelList = {};
-        ChannelConfig.prototype.channelList._list = [];
-        ChannelConfig.prototype.channelList._list.push(currentChannel);
         Object.defineProperties(ChannelConfig.prototype.channelList, {
+            '_list': {
+                get: function () {
+                    return [currentChannel()];
+                }
+            },
             'length': {
                 enumerable: true,
                 get: function length() {

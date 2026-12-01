@@ -6,17 +6,7 @@ HTMLObjectElement.prototype.play = () => { };
 
 export class VideoHandler {
     constructor() {
-        this.videoObj = undefined;
-        this.mutationObserver = undefined;
         this.videoBroadcastEmbeddedObject = undefined;
-    }
-
-    initialize() {
-        // go through all existing nodes and check if we need to inject the video player emulation
-        document.querySelectorAll('*').forEach((node) => {
-            this.checkNodeTypeAndInjectVideoMethods(node);
-        });
-        this.watchAndHandleVideoObjectMutations();
     }
 
     checkNodeTypeAndInjectVideoMethods(node) {
@@ -42,47 +32,5 @@ export class VideoHandler {
             console.log('hbbtv-polyfill: DASH VIDEO PLAYER ...');
             new OipfAVControlMapper(node, true);
         }
-    }
-
-    watchAndHandleVideoObjectMutations() {
-
-        /**
-         * Detect if a new video/broadcast element or other video has been added
-         * @param {*} mutation 
-         */
-        const handleChildAddedRemoved = (mutation) => {
-            if (mutation.addedNodes.length > 0) {
-                mutation.addedNodes.forEach((node) => {
-                    this.checkNodeTypeAndInjectVideoMethods(node);
-                });
-            } else if (mutation.removedNodes.length > 0) {
-                // TODO: handle object removal
-            }
-        };
-
-        const handleMutation = (mutationList) => {
-            mutationList.forEach((mutation) => {
-                switch (mutation.type) {
-                    case 'childList':
-                        handleChildAddedRemoved(mutation);
-                        break;
-                    case 'attributes':
-                        /* An attribute value changed on the element in
-                           mutation.target; the attribute name is in
-                           mutation.attributeName and its previous value is in
-                           mutation.oldValue */
-                        break;
-                }
-            });
-        };
-
-        this.mutationObserver = new MutationObserver(handleMutation);
-        this.mutationObserver.observe(document.body, {
-            'subtree': true,
-            'childList': true,
-            'attributes': true,
-            'characterData': true,
-            'attributeFilter': ["type"]
-        });
     }
 }
