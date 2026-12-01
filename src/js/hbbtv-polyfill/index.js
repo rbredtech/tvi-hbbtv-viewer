@@ -59,6 +59,8 @@ function initBody() {
     document.body.style.position = "absolute";
     document.body.style.width = "1280px";
     document.body.style.height = "720px";
+    document.body.style.padding = "0px";
+    document.body.style.margin = "0px";
 
     console.log("hbbtv-polyfill: loaded");
 }
