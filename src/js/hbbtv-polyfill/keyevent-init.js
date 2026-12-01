@@ -152,6 +152,8 @@ export const keyEventInit = function () {
     );
 
     function doKeyPress(keyCode) {
+        // like a real key press, target the focused element (body if none), apps read attributes of event.target
+        var target = document.activeElement || document.body || document;
         // create and dispatch the event
         var keyDownEvent = new KeyboardEvent("keydown", {
             bubbles: true,
@@ -162,7 +164,7 @@ export const keyEventInit = function () {
         Object.defineProperty(keyDownEvent, "keyCode", { "value": window[keyCode] });
         Object.defineProperty(keyDownEvent, "detail", { "value": { hbbInternal: true } });
 
-        document.dispatchEvent(keyDownEvent);
+        target.dispatchEvent(keyDownEvent);
 
         // create and dispatch the event
         var keypressEvent = new KeyboardEvent("keypress", {
@@ -173,7 +175,7 @@ export const keyEventInit = function () {
         Object.defineProperty(keypressEvent, "keyCode", { "value": window[keyCode] });
         Object.defineProperty(keypressEvent, "detail", { "value": { hbbInternal: true } });
 
-        document.dispatchEvent(keypressEvent);
+        target.dispatchEvent(keypressEvent);
     }
 
 };

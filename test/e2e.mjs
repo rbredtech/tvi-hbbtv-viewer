@@ -29,7 +29,7 @@ const appXhtml = `<?xml version="1.0" encoding="UTF-8"?>
 <script type="text/javascript">//<![CDATA[
 window.seenInHead = { oipf: typeof window.oipfObjectFactory, hbbtvUa: /HbbTV/.test(navigator.userAgent) };
 window.redKeys = 0;
-document.addEventListener('keydown', function (event) { if (event.keyCode === 403) { window.redKeys++; } });
+document.addEventListener('keydown', function (event) { if (event.keyCode === 403) { window.redKeys++; window.redKeyTarget = event.target.localName; } });
 //]]></script>
 <script type="text/javascript" src="/app.js"></script>
 </head>
@@ -363,8 +363,11 @@ try {
             await page2.send('Input.dispatchKeyEvent', { type, key: 'r', code: 'KeyR', windowsVirtualKeyCode: 82 });
         }
         const redKeys = await page2.eval('window.redKeys');
+        const redKeyTarget = await page2.eval('window.redKeyTarget');
         page2.close();
         check('polyfill set up once despite early and commit injection (one key press, one key event)', redKeys === 1, redKeys);
+        // apps read attributes of the event target, as on a TV it is the focused element, not the document
+        check('key events from the polyfill target the focused element', redKeyTarget === 'body', redKeyTarget);
     }
 
     // user agent override, sent from the viewer UI like its "save" button does
